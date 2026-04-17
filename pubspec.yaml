@@ -1,0 +1,51 @@
+name: plantcare
+description: Intelligent Mobile Application for Plant Health Detection and Personalized Care Using CNN and Multi-Model Recommendation Algorithm
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+  flutter: '>=3.10.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Image picking (camera + gallery)
+  image_picker: ^1.0.7
+
+  # TensorFlow Lite - for MobileNetV2 on-device inference
+  tflite_flutter: ^0.11.0
+
+  # HTTP client - Supabase API calls
+  http: ^1.2.0
+
+  # Supabase Flutter SDK
+  supabase_flutter: ^2.3.4
+
+  # Local SQLite storage - recommendation cache & plant journal
+  sqflite: ^2.3.2
+  path: ^1.9.0
+
+  # Shared preferences - user settings
+  shared_preferences: ^2.2.2
+
+  # Image processing
+  image: ^4.1.7
+
+  # Permission handling (camera, storage)
+  permission_handler: ^11.3.0
+
+  # Connectivity check - offline mode detection
+  connectivity_plus: ^5.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/plant_model.tflite
+    - assets/labels.txt
