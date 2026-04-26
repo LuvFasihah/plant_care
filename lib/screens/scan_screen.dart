@@ -4,7 +4,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
 import '../theme/app_theme.dart';
-import '../services/database_service.dart'; 
+import 'result_screen.dart';
+
+// ── Disease info model ─────────────────────────────────────────
 
 class DiseaseInfo {
   final String displayName;
@@ -23,6 +25,8 @@ class DiseaseInfo {
     required this.recommendations,
   });
 }
+
+// ── Recommendation constants ───────────────────────────────────
 
 const _healthy = [
   {
@@ -143,6 +147,8 @@ const _miteRecs = [
     'color': 0xFF5D4037,
   },
 ];
+
+// ── Knowledge base ─────────────────────────────────────────────
 
 final Map<String, DiseaseInfo> _knowledgeBase = {
   'Apple___Apple_scab': DiseaseInfo(
@@ -363,66 +369,9 @@ class _ScanScreenState extends State<ScanScreen> {
 
   // UI state
   bool _isAnalysing = false;
-  bool _hasResult = false;
   File? _selectedImage;
 
-  // Result
-  String? _detectedLabel;
-  double? _confidence;
-  DiseaseInfo? _diseaseInfo;
-
   final ImagePicker _picker = ImagePicker();
-  final DatabaseService _db = DatabaseService(); 
-
-  Future<void> _saveToJournal() async {
-  if (_selectedImage == null || _diseaseInfo == null) return;
-
-  try {
-    final record = ScanRecord(
-      plant: _diseaseInfo!.plant,
-      disease: _detectedLabel ?? '',
-      displayName: _diseaseInfo!.displayName,
-      confidence: _confidence ?? 0.0,
-      pathogenType: _diseaseInfo!.pathogenType,
-      severity: _diseaseInfo!.severity,
-      isHealthy: _diseaseInfo!.isHealthy,
-      imagePath: _selectedImage!.path,
-      scannedAt: DateTime.now(),
-    );
-
-    await _db.insertScan(record);
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_outline,
-                  color: Colors.white, size: 18),
-              const SizedBox(width: 8),
-              Text('${_diseaseInfo!.plant} saved to Plant Journal!'),
-            ],
-          ),
-          backgroundColor: AppColors.primary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10)),
-        ),
-      );
-    }
-  } catch (e) {
-    debugPrint('❌ Save error: $e');
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to save. Please try again.'),
-          backgroundColor: AppColors.red,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-}
 
   // ── Lifecycle ───────────────────────────────────────────────
 
@@ -455,7 +404,8 @@ class _ScanScreenState extends State<ScanScreen> {
           .where((e) => e.isNotEmpty)
           .toList();
 
-      _interpreter = await Interpreter.fromAsset('assets/plant_model.tflite');
+      _interpreter =
+          await Interpreter.fromAsset('assets/plant_model.tflite');
 
       if (mounted) setState(() => _modelReady = true);
       debugPrint('✅ Model loaded — ${_labels.length} classes');
@@ -477,7 +427,6 @@ class _ScanScreenState extends State<ScanScreen> {
 
       setState(() {
         _selectedImage = File(picked.path);
-        _hasResult = false;
       });
 
       await _runInference(_selectedImage!);
@@ -487,7 +436,7 @@ class _ScanScreenState extends State<ScanScreen> {
     }
   }
 
-  // ── CNN Inference ───────────────────────────────────────────
+  // ── CNN Inference ── navigates to ResultScreen ──────────────
 
   Future<void> _runInference(File imageFile) async {
     if (_interpreter == null) {
@@ -503,7 +452,7 @@ class _ScanScreenState extends State<ScanScreen> {
       img.Image? decoded = img.decodeImage(bytes);
       if (decoded == null) throw Exception('Could not decode image');
 
-      // 2. Resize to 224x224
+      // 2. Resize to 224×224
       final resized = img.copyResize(decoded, width: 224, height: 224);
 
       // 3. Normalise pixels to [0, 1] float32
@@ -532,32 +481,65 @@ class _ScanScreenState extends State<ScanScreen> {
       // 5. Run model
       _interpreter!.run(input, output);
 
-      // 6. Get top result
+      // 6. Get all scores and sort for top 3
       final scores = List<double>.from(output[0] as List);
-      int topIndex = 0;
-      double topScore = scores[0];
-      for (int i = 1; i < scores.length; i++) {
-        if (scores[i] > topScore) {
-          topScore = scores[i];
-          topIndex = i;
-        }
-      }
+      final indexed = scores
+          .asMap()
+          .entries
+          .map((e) => {'index': e.key, 'score': e.value})
+          .toList();
+      indexed.sort((a, b) =>
+          (b['score'] as double).compareTo(a['score'] as double));
 
-      final label = _labels[topIndex];
-      final confidence = topScore * 100;
-      final info = _knowledgeBase[label];
+      // 7. Top prediction
+      final topIndex = indexed[0]['index'] as int;
+      final topScore = (indexed[0]['score'] as double) * 100;
+      final topLabel = _labels[topIndex];
+
+      // 8. Top 3 predictions
+      final top3 = indexed.take(3).map((e) {
+        return {
+          'label': _labels[e['index'] as int],
+          'confidence': (e['score'] as double) * 100,
+        };
+      }).toList();
+
+      // 9. Get disease info from knowledge base
+      final info = _knowledgeBase[topLabel];
+
+      // 10. Build full detail for ResultScreen
+      final detail = getDetail(
+        topLabel,
+        displayName: info?.displayName ??
+            topLabel.split('___').last.replaceAll('_', ' '),
+        plant: info?.plant ??
+            topLabel.split('___').first.replaceAll('_', ' '),
+        pathogenType: info?.pathogenType ?? 'Unknown',
+        severity: info?.severity ?? 'Unknown',
+        isHealthy: info?.isHealthy ?? false,
+        recommendations:
+            info?.recommendations.cast<Map<String, dynamic>>() ?? [],
+      );
 
       if (mounted) {
-        setState(() {
-          _detectedLabel = label;
-          _confidence = confidence;
-          _diseaseInfo = info;
-          _isAnalysing = false;
-          _hasResult = true;
-        });
+        setState(() => _isAnalysing = false);
+
+        // 11. Navigate to ResultScreen
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ResultScreen(
+              image: imageFile,
+              label: topLabel,
+              confidence: topScore,
+              topPredictions: top3.cast<Map<String, dynamic>>(),
+              detail: detail,
+            ),
+          ),
+        );
       }
 
-      debugPrint('✅ Result: $label (${confidence.toStringAsFixed(1)}%)');
+      debugPrint('✅ Result: $topLabel (${topScore.toStringAsFixed(1)}%)');
     } catch (e) {
       debugPrint('❌ Inference error: $e');
       if (mounted) {
@@ -577,17 +559,6 @@ class _ScanScreenState extends State<ScanScreen> {
     );
   }
 
-  void _reset() {
-    setState(() {
-      _hasResult = false;
-      _isAnalysing = false;
-      _selectedImage = null;
-      _detectedLabel = null;
-      _confidence = null;
-      _diseaseInfo = null;
-    });
-  }
-
   // ── Build ───────────────────────────────────────────────────
 
   @override
@@ -595,17 +566,9 @@ class _ScanScreenState extends State<ScanScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Scan Plant'),
-        actions: [
-          if (_hasResult)
-            TextButton(
-              onPressed: _reset,
-              child: const Text('New Scan',
-                  style: TextStyle(color: Colors.white, fontSize: 13)),
-            ),
-        ],
+        title: const Text('Scan plant'),
       ),
-      body: _hasResult ? _buildResult() : _buildScanView(),
+      body: _buildScanView(),
     );
   }
 
@@ -633,23 +596,31 @@ class _ScanScreenState extends State<ScanScreen> {
                 children: [
                   // Show selected image or placeholder
                   if (_selectedImage != null)
-                    Image.file(_selectedImage!,
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity)
+                    Image.file(
+                      _selectedImage!,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                    )
                   else
                     ...[
                       ..._buildCorners(),
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.eco_outlined,
-                              color: Colors.white.withOpacity(0.3), size: 52),
+                          Icon(
+                            Icons.eco_outlined,
+                            color: Colors.white.withOpacity(0.3),
+                            size: 52,
+                          ),
                           const SizedBox(height: 12),
-                          Text('Point camera at a leaf',
-                              style: TextStyle(
-                                  color: Colors.white.withOpacity(0.5),
-                                  fontSize: 13)),
+                          Text(
+                            'Point camera at a leaf',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.5),
+                              fontSize: 13,
+                            ),
+                          ),
                         ],
                       ),
                     ],
@@ -662,12 +633,17 @@ class _ScanScreenState extends State<ScanScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const CircularProgressIndicator(
-                              color: AppColors.primaryLight, strokeWidth: 2.5),
+                            color: AppColors.primaryLight,
+                            strokeWidth: 2.5,
+                          ),
                           const SizedBox(height: 16),
-                          Text('Analysing with MobileNetV2...',
-                              style: TextStyle(
-                                  color: Colors.white.withOpacity(0.9),
-                                  fontSize: 13)),
+                          Text(
+                            'Analysing with MobileNetV2...',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.9),
+                              fontSize: 13,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -680,23 +656,27 @@ class _ScanScreenState extends State<ScanScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: (_modelReady ? AppColors.teal : AppColors.amber)
+                        color: (_modelReady
+                                ? AppColors.teal
+                                : AppColors.amber)
                             .withOpacity(0.9),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.circle,
-                              color: Colors.white,
-                              size: 7),
+                          const Icon(Icons.circle,
+                              color: Colors.white, size: 7),
                           const SizedBox(width: 5),
                           Text(
-                            _modelReady ? 'Model ready' : 'Loading model...',
+                            _modelReady
+                                ? 'Model ready'
+                                : 'Loading model...',
                             style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500),
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ],
                       ),
@@ -711,7 +691,8 @@ class _ScanScreenState extends State<ScanScreen> {
 
           // Model info pill
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+                horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
               color: AppColors.primaryPale,
               borderRadius: BorderRadius.circular(12),
@@ -719,7 +700,7 @@ class _ScanScreenState extends State<ScanScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.memory_rounded,
+                const Icon(Icons.memory_outlined,
                     color: AppColors.primary, size: 16),
                 const SizedBox(width: 8),
                 Text(
@@ -746,12 +727,14 @@ class _ScanScreenState extends State<ScanScreen> {
                   onPressed: _isAnalysing
                       ? null
                       : () => _pickImage(ImageSource.gallery),
-                  icon: const Icon(Icons.photo_library_outlined, size: 18),
-                  label: const Text('Upload Image'),
+                  icon: const Icon(Icons.photo_library_outlined,
+                      size: 18),
+                  label: const Text('Upload image'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     side: const BorderSide(color: AppColors.primary),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
                   ),
@@ -763,10 +746,12 @@ class _ScanScreenState extends State<ScanScreen> {
                   onPressed: _isAnalysing
                       ? null
                       : () => _pickImage(ImageSource.camera),
-                  icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                  label: const Text('Take Photo'),
+                  icon: const Icon(Icons.camera_alt_outlined,
+                      size: 18),
+                  label: const Text('Take photo'),
                   style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
                   ),
@@ -782,6 +767,8 @@ class _ScanScreenState extends State<ScanScreen> {
     );
   }
 
+  // ── Corner brackets ─────────────────────────────────────────
+
   List<Widget> _buildCorners() {
     const size = 28.0;
     const thick = 3.0;
@@ -795,13 +782,16 @@ class _ScanScreenState extends State<ScanScreen> {
             width: size,
             height: size,
             child: CustomPaint(
-              painter: _CornerPainter(rx: rx, ry: ry, thick: thick),
+              painter:
+                  _CornerPainter(rx: rx, ry: ry, thick: thick),
             ),
           ),
         );
 
     return [corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)];
   }
+
+  // ── Photo tips ──────────────────────────────────────────────
 
   Widget _buildTips() {
     return Container(
@@ -820,11 +810,14 @@ class _ScanScreenState extends State<ScanScreen> {
               Icon(Icons.tips_and_updates_outlined,
                   color: AppColors.brown, size: 16),
               SizedBox(width: 6),
-              Text('Photo tips for best accuracy',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.brown)),
+              Text(
+                'Photo tips for best accuracy',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.brown,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -833,229 +826,24 @@ class _ScanScreenState extends State<ScanScreen> {
             'Ensure good, even lighting — avoid harsh sunlight',
             'Keep the camera steady to avoid blur',
             'Capture both sides of the leaf if possible',
-          ].map((tip) => Padding(
-                padding: const EdgeInsets.only(bottom: 5),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.fiber_manual_record,
-                        size: 7, color: AppColors.brownLight),
-                    const SizedBox(width: 8),
-                    Expanded(
-                        child: Text(tip,
-                            style: const TextStyle(
-                                fontSize: 12, color: AppColors.textMid))),
-                  ],
-                ),
-              )),
-        ],
-      ),
-    );
-  }
-
-  // ── Result view ─────────────────────────────────────────────
-
-  Widget _buildResult() {
-    final info = _diseaseInfo;
-    final confidence = _confidence ?? 0.0;
-    final isHealthy = info?.isHealthy ?? false;
-    final statusColor = isHealthy ? AppColors.teal : AppColors.red;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Selected image thumbnail
-          if (_selectedImage != null)
-            Container(
-              width: double.infinity,
-              height: 180,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                image: DecorationImage(
-                  image: FileImage(_selectedImage!),
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-
-          // Detection result card
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.06),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                  color: statusColor.withOpacity(0.25), width: 0.8),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.10),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        isHealthy
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.pest_control_rounded,
-                        color: statusColor,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isHealthy ? 'Plant is Healthy' : 'Disease Detected',
-                            style: TextStyle(
-                                fontSize: 12, color: AppColors.textMid),
-                          ),
-                          Text(
-                            info?.displayName ?? _detectedLabel ?? 'Unknown',
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Confidence bar
-                Row(
-                  children: [
-                    const Text('Confidence',
-                        style: TextStyle(
-                            fontSize: 12, color: AppColors.textMid)),
-                    const Spacer(),
-                    Text(
-                      '${confidence.toStringAsFixed(1)}%',
+          ].map(
+            (tip) => Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.fiber_manual_record,
+                      size: 7, color: AppColors.brownLight),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      tip,
                       style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: confidence / 100,
-                    minHeight: 7,
-                    backgroundColor: AppColors.divider,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                        confidence >= 80
-                            ? AppColors.primary
-                            : AppColors.amber),
-                  ),
-                ),
-
-                // Low confidence warning
-                if (confidence < 60) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.amber.withOpacity(0.10),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.info_outline,
-                            color: AppColors.amber, size: 16),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Low confidence — try a clearer, well-lit photo of the leaf.',
-                            style: TextStyle(
-                                fontSize: 11, color: AppColors.amber),
-                          ),
-                        ),
-                      ],
+                          fontSize: 12, color: AppColors.textMid),
                     ),
                   ),
                 ],
-
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    if (info?.pathogenType != null &&
-                        info!.pathogenType != 'None')
-                      _Chip(info.pathogenType, AppColors.amber),
-                    if (info?.severity != null && info!.severity != 'None')
-                      _Chip(info.severity, statusColor),
-                    if (info?.plant != null)
-                      _Chip(info!.plant, AppColors.primary),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // Recommendations
-          const Row(
-            children: [
-              Icon(Icons.recommend_outlined,
-                  color: AppColors.primary, size: 20),
-              SizedBox(width: 8),
-              Text('Personalised Recommendations',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textDark)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Multi-model fusion: 50% knowledge · 30% content · 20% popularity',
-            style: TextStyle(
-                fontSize: 11,
-                color: AppColors.textLight,
-                fontStyle: FontStyle.italic),
-          ),
-          const SizedBox(height: 14),
-
-          if (info != null)
-            ...info.recommendations.asMap().entries.map((e) {
-              final rec = e.value;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _RecommendationCard(
-                  rank: e.key + 1,
-                  type: rec['type'] as String,
-                  weight: rec['weight'] as String,
-                  treatment: rec['treatment'] as String,
-                  icon: rec['icon'] as IconData,
-                  color: Color(rec['color'] as int),
-                ),
-              );
-            }),
-
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _saveToJournal,
-              icon: const Icon(Icons.save_outlined, size: 18),
-              label: const Text('Save to Plant Journal'),
+              ),
             ),
           ),
         ],
@@ -1064,113 +852,13 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 }
 
-// ── Helper widgets ─────────────────────────────────────────────
-
-class _Chip extends StatelessWidget {
-  final String label;
-  final Color color;
-  const _Chip(this.label, this.color);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.10),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(label,
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.w600, color: color)),
-    );
-  }
-}
-
-class _RecommendationCard extends StatelessWidget {
-  final int rank;
-  final String type;
-  final String weight;
-  final String treatment;
-  final IconData icon;
-  final Color color;
-
-  const _RecommendationCard({
-    required this.rank,
-    required this.type,
-    required this.weight,
-    required this.treatment,
-    required this.icon,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.divider, width: 0.8),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.10),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(type,
-                        style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textMid)),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: color.withOpacity(0.10),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(weight,
-                          style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: color)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(treatment,
-                    style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textDark,
-                        height: 1.4)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+// ── Corner painter ─────────────────────────────────────────────
 
 class _CornerPainter extends CustomPainter {
   final double rx;
   final double ry;
   final double thick;
+
   const _CornerPainter(
       {required this.rx, required this.ry, required this.thick});
 

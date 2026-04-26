@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_theme.dart';
+import '../services/notification_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -9,16 +11,171 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  bool _organicOnly    = true;
-  bool _offlineMode    = true;
-  bool _notifications  = false;
-  double _budget       = 50;
+  final NotificationService _notif = NotificationService();
+
+  bool _organicOnly       = true;
+  bool _wateringReminder  = false;
+  bool _morningCheck      = false;
+  bool _treatmentReminder = false;
+  bool _weeklySummary     = false;
+  double _budget          = 50;
+
+  TimeOfDay _wateringTime = const TimeOfDay(hour: 7, minute: 0);
+  TimeOfDay _morningTime  = const TimeOfDay(hour: 8, minute: 30);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrefs();
+  }
+
+  Future<void> _loadPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _organicOnly       = prefs.getBool('organic_only') ?? true;
+      _wateringReminder  = prefs.getBool('watering_reminder') ?? false;
+      _morningCheck      = prefs.getBool('morning_check') ?? false;
+      _treatmentReminder = prefs.getBool('treatment_reminder') ?? false;
+      _weeklySummary     = prefs.getBool('weekly_summary') ?? false;
+      _budget            = prefs.getDouble('budget') ?? 50;
+      _wateringTime = TimeOfDay(
+        hour:   prefs.getInt('watering_hour') ?? 7,
+        minute: prefs.getInt('watering_minute') ?? 0,
+      );
+      _morningTime = TimeOfDay(
+        hour:   prefs.getInt('morning_hour') ?? 8,
+        minute: prefs.getInt('morning_minute') ?? 30,
+      );
+    });
+  }
+
+  Future<void> _savePref(String key, dynamic value) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (value is bool)   await prefs.setBool(key, value);
+    if (value is double) await prefs.setDouble(key, value);
+    if (value is int)    await prefs.setInt(key, value);
+  }
+
+  Future<void> _toggleWatering(bool value) async {
+    setState(() => _wateringReminder = value);
+    await _savePref('watering_reminder', value);
+    if (value) {
+      await _notif.scheduleDailyWateringReminder(
+          hour: _wateringTime.hour, minute: _wateringTime.minute);
+      // ✅ Emoji ONLY in notification messages — correct usage
+      _showSnack('💧 Watering reminder set for ${_wateringTime.format(context)}');
+    } else {
+      await _notif.cancelWatering();
+      _showSnack('Watering reminder turned off');
+    }
+  }
+
+  Future<void> _toggleMorningCheck(bool value) async {
+    setState(() => _morningCheck = value);
+    await _savePref('morning_check', value);
+    if (value) {
+      await _notif.scheduleMorningCheckReminder(
+          hour: _morningTime.hour, minute: _morningTime.minute);
+      // ✅ Emoji in notification messages — correct
+      _showSnack('🌱 Morning check set for ${_morningTime.format(context)}');
+    } else {
+      await _notif.cancelMorningCheck();
+      _showSnack('Morning check reminder turned off');
+    }
+  }
+
+  Future<void> _toggleTreatmentReminder(bool value) async {
+    setState(() => _treatmentReminder = value);
+    await _savePref('treatment_reminder', value);
+    if (value) {
+      _showSnack('🌿 Treatment reminders enabled');
+    } else {
+      await _notif.cancelTreatment();
+      _showSnack('Treatment reminders turned off');
+    }
+  }
+
+  Future<void> _toggleWeeklySummary(bool value) async {
+    setState(() => _weeklySummary = value);
+    await _savePref('weekly_summary', value);
+    if (value) {
+      await _notif.scheduleWeeklySummary();
+      _showSnack('📊 Weekly summary every Sunday at 9:00 AM');
+    } else {
+      await _notif.cancelWeeklySummary();
+      _showSnack('Weekly summary turned off');
+    }
+  }
+
+  Future<void> _pickWateringTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _wateringTime,
+      helpText: 'Set watering reminder time',
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme:
+              const ColorScheme.light(primary: AppColors.primary),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked != null) {
+      setState(() => _wateringTime = picked);
+      await _savePref('watering_hour', picked.hour);
+      await _savePref('watering_minute', picked.minute);
+      if (_wateringReminder) {
+        await _notif.scheduleDailyWateringReminder(
+            hour: picked.hour, minute: picked.minute);
+        _showSnack('💧 Watering reminder updated to ${picked.format(context)}');
+      }
+    }
+  }
+
+  Future<void> _pickMorningTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _morningTime,
+      helpText: 'Set morning check time',
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme:
+              const ColorScheme.light(primary: AppColors.primary),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked != null) {
+      setState(() => _morningTime = picked);
+      await _savePref('morning_hour', picked.hour);
+      await _savePref('morning_minute', picked.minute);
+      if (_morningCheck) {
+        await _notif.scheduleMorningCheckReminder(
+            hour: picked.hour, minute: picked.minute);
+        _showSnack('🌱 Morning check updated to ${picked.format(context)}');
+      }
+    }
+  }
+
+  void _showSnack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg),
+      backgroundColor: AppColors.primary,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10)),
+      duration: const Duration(seconds: 2),
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Profile & Preferences')),
+      appBar: AppBar(
+        // ✅ No emoji in AppBar title — matches Plantum
+        title: const Text('Profile & preferences'),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -26,17 +183,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             _buildProfileCard(),
             const SizedBox(height: 24),
-            _buildSectionTitle('Recommendation Preferences'),
+            // ✅ sentence case section titles
+            _buildSectionTitle('Recommendation preferences'),
             const SizedBox(height: 10),
-            _buildPreferenceCard(),
+            _buildRecommendationCard(),
             const SizedBox(height: 24),
-            _buildSectionTitle('Model Info'),
+            _buildSectionTitle('Care reminders'),
+            const SizedBox(height: 4),
+            const Text(
+              'Notifications are sent at your selected times daily',
+              style: TextStyle(fontSize: 12, color: AppColors.textMid),
+            ),
+            const SizedBox(height: 10),
+            _buildNotificationsCard(),
+            const SizedBox(height: 24),
+            _buildSectionTitle('Model info'),
             const SizedBox(height: 10),
             _buildModelInfoCard(),
-            const SizedBox(height: 24),
-            _buildSectionTitle('App Settings'),
-            const SizedBox(height: 10),
-            _buildSettingsCard(),
             const SizedBox(height: 32),
           ],
         ),
@@ -44,11 +207,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildSectionTitle(String title) => Text(
-        title,
-        style: const TextStyle(
-            fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textDark),
+  Widget _buildSectionTitle(String title) => Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textDark,
+          ),
+        ),
       );
+
+  // ── Profile card ───────────────────────────────────────────
 
   Widget _buildProfileCard() {
     return Container(
@@ -71,11 +242,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               borderRadius: BorderRadius.circular(16),
             ),
             child: const Center(
-              child: Text('NF',
-                  style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white)),
+              child: Text(
+                'NF',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -83,20 +257,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Nur Fasihah Najwa',
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white)),
+                Text(
+                  'Nur Fasihah Najwa',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
                 SizedBox(height: 3),
-                Text('Home Gardener · Malaysia',
-                    style: TextStyle(fontSize: 12, color: Colors.white70)),
+                Text(
+                  'Home Gardener · Malaysia',
+                  style: TextStyle(
+                      fontSize: 12, color: Colors.white70),
+                ),
                 SizedBox(height: 6),
                 Row(
                   children: [
-                    _ProfileBadge('24 Scans'),
+                    _ProfileBadge('MobileNetV2'),
                     SizedBox(width: 8),
-                    _ProfileBadge('6 Detected'),
+                    _ProfileBadge('38 classes'),
                   ],
                 ),
               ],
@@ -107,7 +287,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildPreferenceCard() {
+  // ── Recommendation card ────────────────────────────────────
+
+  Widget _buildRecommendationCard() {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -117,12 +299,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         children: [
           _ToggleRow(
+            // ✅ spa_outlined — outlined
             icon: Icons.spa_outlined,
             color: AppColors.teal,
             title: 'Organic treatments only',
             subtitle: 'Prioritise eco-friendly options in recommendations',
             value: _organicOnly,
-            onChanged: (v) => setState(() => _organicOnly = v),
+            onChanged: (v) async {
+              setState(() => _organicOnly = v);
+              await _savePref('organic_only', v);
+            },
           ),
           Divider(height: 1, color: AppColors.divider),
           Padding(
@@ -132,15 +318,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Row(
                   children: [
+                    // ✅ attach_money_rounded — consistent
                     const Icon(Icons.attach_money_rounded,
                         color: AppColors.brown, size: 20),
                     const SizedBox(width: 10),
                     const Expanded(
-                      child: Text('Budget per treatment (RM)',
-                          style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textDark)),
+                      child: Text(
+                        'Budget per treatment (RM)',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textDark,
+                        ),
+                      ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -152,9 +342,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Text(
                         'RM ${_budget.toStringAsFixed(0)}',
                         style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ),
                   ],
@@ -167,16 +358,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   activeColor: AppColors.primary,
                   inactiveColor: AppColors.divider,
                   onChanged: (v) => setState(() => _budget = v),
+                  onChangeEnd: (v) => _savePref('budget', v),
                 ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: const [
                     Text('RM 10',
                         style: TextStyle(
-                            fontSize: 10, color: AppColors.textLight)),
+                            fontSize: 10,
+                            color: AppColors.textLight)),
                     Text('RM 200',
                         style: TextStyle(
-                            fontSize: 10, color: AppColors.textLight)),
+                            fontSize: 10,
+                            color: AppColors.textLight)),
                   ],
                 ),
               ],
@@ -187,14 +381,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  // ── Notifications card ─────────────────────────────────────
+
+  Widget _buildNotificationsCard() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.divider, width: 0.8),
+      ),
+      child: Column(
+        children: [
+          // ✅ All outlined icons in notification rows
+          _NotifRow(
+            icon: Icons.water_drop_outlined,
+            color: const Color(0xFF1565C0),
+            title: 'Watering reminder',
+            subtitle: 'Daily at ${_wateringTime.format(context)}',
+            value: _wateringReminder,
+            onChanged: _toggleWatering,
+            onTimeTap: _pickWateringTime,
+            showTimePicker: true,
+          ),
+          Divider(height: 1, color: AppColors.divider),
+          _NotifRow(
+            icon: Icons.wb_sunny_outlined,   // ✅ outlined
+            color: AppColors.amber,
+            title: 'Morning plant check',
+            subtitle: 'Daily at ${_morningTime.format(context)}',
+            value: _morningCheck,
+            onChanged: _toggleMorningCheck,
+            onTimeTap: _pickMorningTime,
+            showTimePicker: true,
+          ),
+          Divider(height: 1, color: AppColors.divider),
+          _NotifRow(
+            icon: Icons.science_outlined,    // ✅ outlined
+            color: AppColors.primary,
+            title: 'Treatment reminders',
+            subtitle: 'Reminds you to apply treatment after scanning',
+            value: _treatmentReminder,
+            onChanged: _toggleTreatmentReminder,
+            showTimePicker: false,
+          ),
+          Divider(height: 1, color: AppColors.divider),
+          _NotifRow(
+            icon: Icons.bar_chart_outlined,  // ✅ outlined
+            color: AppColors.brown,
+            title: 'Weekly health summary',
+            subtitle: 'Every Sunday at 9:00 AM',
+            value: _weeklySummary,
+            onChanged: _toggleWeeklySummary,
+            showTimePicker: false,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Model info card ────────────────────────────────────────
+
   Widget _buildModelInfoCard() {
+    // ✅ All outlined icons, · middle dot separator
     final info = [
-      ('Model', 'MobileNetV2', Icons.memory_rounded, AppColors.primary),
-      ('Dataset', 'PlantVillage + Malaysian Field', Icons.dataset_outlined, AppColors.teal),
-      ('Classes', '38 disease categories', Icons.category_outlined, AppColors.brown),
-      ('Size', '~3.5 MB (quantised)', Icons.compress_rounded, AppColors.amber),
-      ('Inference', '<150ms on-device', Icons.speed_rounded, AppColors.red),
-      ('Backend', 'Supabase + Google Colab', Icons.cloud_outlined, AppColors.primary),
+      ('Model',     'MobileNetV2',                   Icons.memory_outlined,       AppColors.primary),
+      ('Dataset',   'PlantVillage + Malaysian field', Icons.dataset_outlined,      AppColors.teal),
+      ('Classes',   '38 disease categories',         Icons.category_outlined,     AppColors.brown),
+      ('Size',      '~3.5 MB (quantised)',           Icons.compress_rounded,      AppColors.amber),
+      ('Inference', '<150ms on-device',              Icons.speed_outlined,        AppColors.red),
+      ('Backend',   'Supabase · Google Colab',       Icons.cloud_outlined,        AppColors.primary),
     ];
 
     return Container(
@@ -222,52 +477,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const Spacer(),
                     Text(value,
                         style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textDark)),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textDark,
+                        )),
                   ],
                 ),
               ),
               if (!isLast)
-                Divider(height: 1, color: AppColors.divider, indent: 46),
+                Divider(
+                    height: 1,
+                    color: AppColors.divider,
+                    indent: 46),
             ],
           );
         }).toList(),
       ),
     );
   }
-
-  Widget _buildSettingsCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.divider, width: 0.8),
-      ),
-      child: Column(
-        children: [
-          _ToggleRow(
-            icon: Icons.wifi_off_rounded,
-            color: AppColors.brown,
-            title: 'Offline mode',
-            subtitle: 'Use on-device model without internet',
-            value: _offlineMode,
-            onChanged: (v) => setState(() => _offlineMode = v),
-          ),
-          Divider(height: 1, color: AppColors.divider),
-          _ToggleRow(
-            icon: Icons.notifications_outlined,
-            color: AppColors.amber,
-            title: 'Care reminders',
-            subtitle: 'Get notified for watering and treatment schedules',
-            value: _notifications,
-            onChanged: (v) => setState(() => _notifications = v),
-          ),
-        ],
-      ),
-    );
-  }
 }
+
+// ── Helper widgets ─────────────────────────────────────────────
 
 class _ProfileBadge extends StatelessWidget {
   final String label;
@@ -283,9 +513,10 @@ class _ProfileBadge extends StatelessWidget {
         ),
         child: Text(label,
             style: const TextStyle(
-                fontSize: 10,
-                color: Colors.white,
-                fontWeight: FontWeight.w500)),
+              fontSize: 10,
+              color: Colors.white,
+              fontWeight: FontWeight.w500,
+            )),
       );
 }
 
@@ -307,36 +538,115 @@ class _ToggleRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: const TextStyle(
+  Widget build(BuildContext context) => Padding(
+        padding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.textDark)),
-                const SizedBox(height: 2),
-                Text(subtitle,
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.textMid)),
-              ],
+                        color: AppColors.textDark,
+                      )),
+                  const SizedBox(height: 2),
+                  Text(subtitle,
+                      style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textMid)),
+                ],
+              ),
             ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeColor: AppColors.primary,
-          ),
-        ],
-      ),
-    );
-  }
+            Switch(
+              value: value,
+              onChanged: onChanged,
+              activeColor: AppColors.primary,
+            ),
+          ],
+        ),
+      );
+}
+
+class _NotifRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback? onTimeTap;
+  final bool showTimePicker;
+
+  const _NotifRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    this.onTimeTap,
+    required this.showTimePicker,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textDark,
+                      )),
+                  const SizedBox(height: 2),
+                  GestureDetector(
+                    onTap: showTimePicker && value
+                        ? onTimeTap
+                        : null,
+                    child: Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: showTimePicker && value
+                            ? AppColors.primary
+                            : AppColors.textMid,
+                        decoration: showTimePicker && value
+                            ? TextDecoration.underline
+                            : null,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Switch(
+              value: value,
+              onChanged: onChanged,
+              activeColor: AppColors.primary,
+            ),
+          ],
+        ),
+      );
 }

@@ -27,16 +27,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final records = await _db.getAllScans();
-      final total = await _db.getTotalScans();
+      final records  = await _db.getAllScans();
+      final total    = await _db.getTotalScans();
       final diseased = await _db.getDiseasedCount();
-      final healthy = await _db.getHealthyCount();
+      final healthy  = await _db.getHealthyCount();
       if (mounted) {
         setState(() {
-          _records = records;
-          _total = total;
+          _records  = records;
+          _total    = total;
           _diseased = diseased;
-          _healthy = healthy;
+          _healthy  = healthy;
           _isLoading = false;
         });
       }
@@ -46,45 +46,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  Future<void> _deleteScan(ScanRecord record) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete scan?',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        content: Text(
-            'Remove ${record.plant} — ${record.displayName} from your journal?',
-            style: const TextStyle(fontSize: 14)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete',
-                style: TextStyle(color: AppColors.red)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true && record.id != null) {
-      await _db.deleteScan(record.id!);
-      _loadData();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        // ✅ No emoji in AppBar title
         title: const Text('Plant Journal'),
         actions: [
           if (_records.isNotEmpty)
+            // ✅ outlined icon for action button
             IconButton(
               icon: const Icon(Icons.delete_sweep_outlined),
               tooltip: 'Clear all',
@@ -94,7 +65,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
       body: _isLoading
           ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
+              child:
+                  CircularProgressIndicator(color: AppColors.primary))
           : RefreshIndicator(
               onRefresh: _loadData,
               color: AppColors.primary,
@@ -124,10 +96,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget _buildSummaryBar() {
     return Container(
       color: AppColors.surface,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      padding:
+          const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: Row(
         children: [
-          _MiniStat('Total', '$_total', AppColors.primary),
+          _MiniStat('Total scans', '$_total', AppColors.primary),
           _Divider(),
           _MiniStat('Diseased', '$_diseased', AppColors.red),
           _Divider(),
@@ -142,6 +115,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget _buildRecordCard(ScanRecord record) {
     final color = record.isHealthy ? AppColors.teal : AppColors.red;
 
+    // ✅ Pathogen type colour mapping:
+    // Fungal = amber, Bacterial = red, Viral = red, Pest = brown, None = teal
+    Color pathogenColor() {
+      switch (record.pathogenType) {
+        case 'Fungal':
+          return AppColors.amber;
+        case 'Bacterial':
+          return AppColors.red;
+        case 'Viral':
+          return AppColors.red;
+        case 'Pest':
+          return AppColors.brown;
+        default:
+          return AppColors.teal;
+      }
+    }
+
     return Dismissible(
       key: Key('scan_${record.id}'),
       direction: DismissDirection.endToStart,
@@ -152,6 +142,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           color: AppColors.red.withOpacity(0.12),
           borderRadius: BorderRadius.circular(14),
         ),
+        // ✅ delete_outline — outlined
         child: const Icon(Icons.delete_outline, color: AppColors.red),
       ),
       confirmDismiss: (_) async {
@@ -166,7 +157,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
         child: Row(
           children: [
-            // Image thumbnail
+            // Thumbnail
             ClipRRect(
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(14),
@@ -178,7 +169,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       width: 72,
                       height: 72,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _placeholderThumb(color),
+                      errorBuilder: (_, __, ___) =>
+                          _placeholderThumb(color),
                     )
                   : _placeholderThumb(color),
             ),
@@ -192,28 +184,34 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     Text(
                       record.plant,
                       style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textDark),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textDark,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       record.displayName,
                       style: TextStyle(
-                          fontSize: 12,
-                          color: color,
-                          fontWeight: FontWeight.w500),
+                        fontSize: 12,
+                        color: color,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(Icons.access_time_rounded,
+                        // ✅ access_time_rounded — rounded style
+                        const Icon(Icons.access_time_rounded,
                             size: 11, color: AppColors.textLight),
                         const SizedBox(width: 3),
+                        // ✅ relative time — matches Plantum
                         Text(
                           record.timeAgo,
                           style: const TextStyle(
-                              fontSize: 11, color: AppColors.textLight),
+                            fontSize: 11,
+                            color: AppColors.textLight,
+                          ),
                         ),
                         if (record.pathogenType != 'None') ...[
                           const SizedBox(width: 8),
@@ -221,15 +219,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(
-                              color: AppColors.amber.withOpacity(0.12),
+                              // ✅ correct pathogen colour
+                              color: pathogenColor().withOpacity(0.12),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               record.pathogenType,
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  color: AppColors.amber,
-                                  fontWeight: FontWeight.w500),
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: pathogenColor(),
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],
@@ -251,15 +251,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       color: AppColors.primaryPale,
                       borderRadius: BorderRadius.circular(7),
                     ),
+                    // ✅ 1 decimal place — matches Plantum
                     child: Text(
                       '${record.confidence.toStringAsFixed(1)}%',
                       style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
+                  // ✅ outlined icons for status
                   Icon(
                     record.isHealthy
                         ? Icons.check_circle_outline_rounded
@@ -281,6 +284,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       width: 72,
       height: 72,
       color: color.withOpacity(0.10),
+      // ✅ eco_outlined for empty thumbnail
       child: Icon(Icons.eco_outlined, color: color, size: 28),
     );
   }
@@ -290,7 +294,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget _buildEmptyState() {
     return ListView(
       children: [
-        SizedBox(height: MediaQuery.of(context).size.height * 0.2),
+        SizedBox(
+            height: MediaQuery.of(context).size.height * 0.2),
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -302,6 +307,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   color: AppColors.primaryPale,
                   borderRadius: BorderRadius.circular(24),
                 ),
+                // ✅ eco_outlined for empty state
                 child: const Icon(Icons.eco_outlined,
                     color: AppColors.primary, size: 40),
               ),
@@ -309,15 +315,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
               const Text(
                 'No scans yet',
                 style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textDark),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDark,
+                ),
               ),
               const SizedBox(height: 6),
               const Text(
                 'Scan a plant leaf to start\nyour plant journal',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: AppColors.textMid),
+                style: TextStyle(
+                    fontSize: 13, color: AppColors.textMid),
               ),
             ],
           ),
@@ -326,7 +334,38 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // ── Clear all ────────────────────────────────────────────────
+  // ── Delete / clear ───────────────────────────────────────────
+
+  Future<void> _deleteScan(ScanRecord record) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16)),
+        title: const Text('Delete scan?',
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w600)),
+        content: Text(
+            'Remove ${record.plant} — ${record.displayName} from your journal?',
+            style: const TextStyle(fontSize: 14)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete',
+                style: TextStyle(color: AppColors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true && record.id != null) {
+      await _db.deleteScan(record.id!);
+      _loadData();
+    }
+  }
 
   Future<void> _confirmClearAll() async {
     final confirm = await showDialog<bool>(
@@ -335,7 +374,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16)),
         title: const Text('Clear all scans?',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w600)),
         content: const Text(
             'This will permanently delete all entries from your plant journal.',
             style: TextStyle(fontSize: 14)),
@@ -373,9 +413,10 @@ class _MiniStat extends StatelessWidget {
           children: [
             Text(value,
                 style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: color)),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                )),
             Text(label,
                 style: const TextStyle(
                     fontSize: 11, color: AppColors.textMid)),

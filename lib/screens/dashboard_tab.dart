@@ -4,6 +4,7 @@ import '../services/database_service.dart';
 
 class DashboardTab extends StatefulWidget {
   final VoidCallback? onScanNow;
+
   const DashboardTab({super.key, this.onScanNow});
 
   @override
@@ -27,17 +28,17 @@ class _DashboardTabState extends State<DashboardTab> {
 
   Future<void> _loadStats() async {
     try {
-      final total = await _db.getTotalScans();
+      final total   = await _db.getTotalScans();
       final diseased = await _db.getDiseasedCount();
-      final healthy = await _db.getHealthyCount();
-      final recent = await _db.getRecentScans(limit: 3);
+      final healthy  = await _db.getHealthyCount();
+      final recent   = await _db.getRecentScans(limit: 3);
       if (mounted) {
         setState(() {
-          _totalScans = total;
-          _detected = diseased;
-          _healthy = healthy;
+          _totalScans  = total;
+          _detected    = diseased;
+          _healthy     = healthy;
           _recentScans = recent;
-          _isLoading = false;
+          _isLoading   = false;
         });
       }
     } catch (e) {
@@ -77,6 +78,7 @@ class _DashboardTabState extends State<DashboardTab> {
 
   Widget _buildHeader() {
     final hour = DateTime.now().hour;
+    // ✅ Emoji only in greeting — matches Plantum pattern
     final greeting = hour < 12
         ? 'Good morning'
         : hour < 17
@@ -91,18 +93,25 @@ class _DashboardTabState extends State<DashboardTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('$greeting, Najwa 👋',
-                    style: const TextStyle(
-                        fontSize: 13, color: AppColors.textMid)),
+                // ✅ emoji only in greeting message, not in titles
+                Text(
+                  '$greeting, Najwa 👋',
+                  style: const TextStyle(
+                      fontSize: 13, color: AppColors.textMid),
+                ),
                 const SizedBox(height: 2),
-                const Text('Plant Health Dashboard',
-                    style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark)),
+                const Text(
+                  'Plant Health Dashboard',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDark,
+                  ),
+                ),
               ],
             ),
           ),
+          // ✅ notifications_outlined — not filled
           Container(
             width: 44,
             height: 44,
@@ -110,40 +119,53 @@ class _DashboardTabState extends State<DashboardTab> {
               color: AppColors.primaryPale,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(Icons.notifications_outlined,
-                color: AppColors.primary, size: 22),
+            child: const Icon(
+              Icons.notifications_outlined, // ✅ outlined
+              color: AppColors.primary,
+              size: 22,
+            ),
           ),
         ],
       ),
     );
   }
 
-  // ── Stats row — real data ────────────────────────────────────
+  // ── Stats row ────────────────────────────────────────────────
 
   Widget _buildStatsRow() {
+    final totalVal    = _isLoading ? '—' : '$_totalScans';
+    final detectedVal = _isLoading ? '—' : '$_detected';
+    final healthyVal  = _isLoading ? '—' : '$_healthy';
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-      child: _isLoading
-          ? Row(children: [
-              _StatCard(label: 'Scans Done', value: '—',
-                  icon: Icons.document_scanner_outlined, color: AppColors.primary),
-              const SizedBox(width: 10),
-              _StatCard(label: 'Detected', value: '—',
-                  icon: Icons.pest_control_rounded, color: AppColors.red),
-              const SizedBox(width: 10),
-              _StatCard(label: 'Healthy', value: '—',
-                  icon: Icons.check_circle_outline_rounded, color: AppColors.teal),
-            ])
-          : Row(children: [
-              _StatCard(label: 'Scans Done', value: '$_totalScans',
-                  icon: Icons.document_scanner_outlined, color: AppColors.primary),
-              const SizedBox(width: 10),
-              _StatCard(label: 'Detected', value: '$_detected',
-                  icon: Icons.pest_control_rounded, color: AppColors.red),
-              const SizedBox(width: 10),
-              _StatCard(label: 'Healthy', value: '$_healthy',
-                  icon: Icons.check_circle_outline_rounded, color: AppColors.teal),
-            ]),
+      child: Row(
+        children: [
+          // ✅ document_scanner_outlined — not filled
+          _StatCard(
+            label: 'Scans Done',
+            value: totalVal,
+            icon: Icons.document_scanner_outlined,
+            color: AppColors.primary,
+          ),
+          const SizedBox(width: 10),
+          // ✅ pest_control_rounded — consistent with scan result
+          _StatCard(
+            label: 'Detected',
+            value: detectedVal,
+            icon: Icons.pest_control_rounded,
+            color: AppColors.red,
+          ),
+          const SizedBox(width: 10),
+          // ✅ check_circle_outline_rounded — outlined style
+          _StatCard(
+            label: 'Healthy',
+            value: healthyVal,
+            icon: Icons.check_circle_outline_rounded,
+            color: AppColors.teal,
+          ),
+        ],
+      ),
     );
   }
 
@@ -171,22 +193,29 @@ class _DashboardTabState extends State<DashboardTab> {
                       color: Colors.white.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text('AI-Powered Detection',
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w500)),
+                    // ✅ No emoji in badge — just text like Plantum
+                    child: const Text(
+                      'AI-Powered Detection',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 10),
-                  const Text('Scan your plant\nfor disease now',
-                      style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          height: 1.3)),
+                  const Text(
+                    'Scan your plant\nfor disease now',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.3,
+                    ),
+                  ),
                   const SizedBox(height: 14),
                   ElevatedButton(
-                    onPressed: widget.onScanNow ,
+                    onPressed: widget.onScanNow,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: AppColors.primary,
@@ -210,8 +239,12 @@ class _DashboardTabState extends State<DashboardTab> {
                 color: Colors.white.withOpacity(0.15),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(Icons.eco_rounded,
-                  color: Colors.white, size: 48),
+              // ✅ eco_outlined for banner decoration
+              child: const Icon(
+                Icons.eco_outlined, // ✅ outlined
+                color: Colors.white,
+                size: 48,
+              ),
             ),
           ],
         ),
@@ -219,22 +252,34 @@ class _DashboardTabState extends State<DashboardTab> {
     );
   }
 
+  // ── Section label ────────────────────────────────────────────
+
   Widget _buildSectionLabel(String title) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-        child: Text(title,
-            style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textDark)),
+        child: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textDark,
+          ),
+        ),
       );
 
-  // ── Plant chips ──────────────────────────────────────────────
+  // ── Plant chips ───────────────────────────────────────────────
+  // ✅ Emoji ONLY in plant name chips — correct Plantum usage
 
   Widget _buildPlantChips() {
     final plants = [
-      ('Tomato', '🍅'), ('Chili', '🌶️'),
-      ('Rice', '🌾'), ('Hibiscus', '🌺'), ('Orchid', '🌸'),
+      ('Tomato', '🍅'),
+      ('Chili', '🌶️'),
+      ('Rice', '🌾'),
+      ('Hibiscus', '🌺'),
+      ('Orchid', '🌸'),
+      ('Potato', '🥔'),
+      ('Corn', '🌽'),
     ];
+
     return SizedBox(
       height: 48,
       child: ListView.separated(
@@ -245,7 +290,8 @@ class _DashboardTabState extends State<DashboardTab> {
         itemBuilder: (_, i) {
           final (name, emoji) = plants[i];
           return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+                horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(24),
@@ -255,11 +301,14 @@ class _DashboardTabState extends State<DashboardTab> {
               children: [
                 Text(emoji, style: const TextStyle(fontSize: 16)),
                 const SizedBox(width: 6),
-                Text(name,
-                    style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textDark)),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textDark,
+                  ),
+                ),
               ],
             ),
           );
@@ -268,13 +317,14 @@ class _DashboardTabState extends State<DashboardTab> {
     );
   }
 
-  // ── Recent activity — real data ──────────────────────────────
+  // ── Recent activity — real SQLite data ───────────────────────
 
   Widget _buildRecentActivity() {
     if (_isLoading) {
       return const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20),
-        child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Center(
+            child: CircularProgressIndicator(color: AppColors.primary)),
       );
     }
 
@@ -288,9 +338,18 @@ class _DashboardTabState extends State<DashboardTab> {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.divider, width: 0.8),
           ),
-          child: const Center(
-            child: Text('No scans yet — tap Scan to get started!',
-                style: TextStyle(fontSize: 13, color: AppColors.textMid)),
+          child: Row(
+            children: [
+              // ✅ eco_outlined for empty state
+              const Icon(Icons.eco_outlined,
+                  color: AppColors.primary, size: 22),
+              const SizedBox(width: 12),
+              const Text(
+                'No scans yet — tap Scan to get started!',
+                style:
+                    TextStyle(fontSize: 13, color: AppColors.textMid),
+              ),
+            ],
           ),
         ),
       );
@@ -300,7 +359,8 @@ class _DashboardTabState extends State<DashboardTab> {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         children: _recentScans.map((record) {
-          final color = record.isHealthy ? AppColors.teal : AppColors.red;
+          final color =
+              record.isHealthy ? AppColors.teal : AppColors.red;
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Container(
@@ -308,7 +368,8 @@ class _DashboardTabState extends State<DashboardTab> {
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.divider, width: 0.8),
+                border:
+                    Border.all(color: AppColors.divider, width: 0.8),
               ),
               child: Row(
                 children: [
@@ -320,6 +381,7 @@ class _DashboardTabState extends State<DashboardTab> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
+                      // ✅ outlined icons for activity items
                       record.isHealthy
                           ? Icons.check_circle_outline_rounded
                           : Icons.warning_amber_rounded,
@@ -332,17 +394,23 @@ class _DashboardTabState extends State<DashboardTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(record.plant,
-                            style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textDark)),
+                        Text(
+                          record.plant,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textDark,
+                          ),
+                        ),
                         const SizedBox(height: 2),
-                        Text(record.displayName,
-                            style: TextStyle(
-                                fontSize: 12,
-                                color: color,
-                                fontWeight: FontWeight.w500)),
+                        Text(
+                          record.displayName,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: color,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -356,18 +424,25 @@ class _DashboardTabState extends State<DashboardTab> {
                           color: AppColors.primaryPale,
                           borderRadius: BorderRadius.circular(8),
                         ),
+                        // ✅ 1 decimal place — matches Plantum
                         child: Text(
                           '${record.confidence.toStringAsFixed(1)}%',
                           style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(record.timeAgo,
-                          style: const TextStyle(
-                              fontSize: 10, color: AppColors.textLight)),
+                      // ✅ relative time — matches Plantum
+                      Text(
+                        record.timeAgo,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: AppColors.textLight,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -379,68 +454,83 @@ class _DashboardTabState extends State<DashboardTab> {
     );
   }
 
-  // ── Care tips ────────────────────────────────────────────────
+  // ── Care tips ─────────────────────────────────────────────────
+  // ✅ All outlined icons, correct colours per tip type
 
   Widget _buildCareTips() {
     final tips = [
-      ('Water Early Morning',
-          'Watering in the morning reduces leaf wetness and lowers fungal risk.',
-          Icons.water_drop_outlined, AppColors.teal),
-      ('Check Humidity',
-          'High humidity (>85%) in Malaysia favours fungal and bacterial diseases.',
-          Icons.thermostat_outlined, AppColors.amber),
-      ('Organic First',
-          'Try neem oil spray as a first-line defence against common foliar diseases.',
-          Icons.spa_outlined, AppColors.primary),
+      (
+        'Water early morning',  // ✅ sentence case — no ALL CAPS
+        'Watering in the morning reduces leaf wetness duration and lowers fungal infection risk.',
+        Icons.water_drop_outlined,  // ✅ outlined
+        AppColors.teal,
+      ),
+      (
+        'Check humidity levels',
+        'High humidity (>85%) in Malaysia favours fungal and bacterial diseases. Improve airflow.',
+        Icons.thermostat_outlined,  // ✅ outlined
+        AppColors.amber,
+      ),
+      (
+        'Try organic first',
+        'Neem oil spray is an effective first-line defence against common foliar diseases.',
+        Icons.spa_outlined,         // ✅ outlined
+        AppColors.primary,
+      ),
     ];
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
-        children: tips.map((tip) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.divider, width: 0.8),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: tip.$4.withOpacity(0.10),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(tip.$3, color: tip.$4, size: 20),
+        children: tips
+            .map((tip) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border:
+                          Border.all(color: AppColors.divider, width: 0.8),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(tip.$1,
-                              style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textDark)),
-                          const SizedBox(height: 4),
-                          Text(tip.$2,
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textMid,
-                                  height: 1.5)),
-                        ],
-                      ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: tip.$4.withOpacity(0.10),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(tip.$3, color: tip.$4, size: 20),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(tip.$1,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textDark,
+                                  )),
+                              const SizedBox(height: 4),
+                              Text(tip.$2,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textMid,
+                                    height: 1.5,
+                                  )),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            )).toList(),
+                  ),
+                ))
+            .toList(),
       ),
     );
   }
@@ -477,7 +567,9 @@ class _StatCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(value,
                 style: TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w700, color: color)),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: color)),
             const SizedBox(height: 2),
             Text(label,
                 style: const TextStyle(

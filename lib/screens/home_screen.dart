@@ -17,7 +17,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
 
-  // Tabs: 0=Home, 1=Diagnose, 2=Scan(FAB), 3=History, 4=Profile
   late final List<Widget> _tabs;
 
   @override
@@ -25,16 +24,16 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _tabs = [
       DashboardTab(onScanNow: () => setState(() => _currentIndex = 2)),
-      DiagnoseScreen(),
-      ScanScreen(),
-      HistoryScreen(),
-      ProfileScreen(),
+      const DiagnoseScreen(),
+      const ScanScreen(),
+      const HistoryScreen(),
+      const ProfileScreen(),
     ];
   }
 
-  void _onNavTap(int navIndex) {
+  void _onNavTap(int index) {
     HapticFeedback.lightImpact();
-    setState(() => _currentIndex = navIndex);
+    setState(() => _currentIndex = index);
   }
 
   @override
@@ -69,28 +68,29 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
+              // ✅ All outlined icons — matches PictureThis & Plantum
               _buildNavItem(
                 index: 0,
-                icon: Icons.home_outlined,
+                icon: Icons.home_outlined,           // ✅ outlined
                 activeIcon: Icons.home_rounded,
                 label: 'Home',
               ),
               _buildNavItem(
                 index: 1,
-                icon: Icons.medical_services_outlined,
+                icon: Icons.medical_services_outlined, // ✅ outlined
                 activeIcon: Icons.medical_services_rounded,
                 label: 'Diagnose',
               ),
               _buildScanFab(),
               _buildNavItem(
                 index: 3,
-                icon: Icons.history_outlined,
+                icon: Icons.history_outlined,         // ✅ outlined
                 activeIcon: Icons.history_rounded,
                 label: 'History',
               ),
               _buildNavItem(
                 index: 4,
-                icon: Icons.person_outline_rounded,
+                icon: Icons.person_outline_rounded,   // ✅ outlined
                 activeIcon: Icons.person_rounded,
                 label: 'Profile',
               ),
@@ -129,10 +129,8 @@ class _HomeScreenState extends State<HomeScreen> {
               label,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight:
-                    isActive ? FontWeight.w600 : FontWeight.w400,
-                color:
-                    isActive ? AppColors.primary : AppColors.textLight,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                color: isActive ? AppColors.primary : AppColors.textLight,
               ),
             ),
           ],
@@ -158,8 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color:
-                    isActive ? AppColors.primary : AppColors.primaryLight,
+                color: isActive ? AppColors.primary : AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
@@ -169,6 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
+              // ✅ document_scanner_outlined — more fitting than filled
               child: const Icon(
                 Icons.document_scanner_outlined,
                 color: Colors.white,
@@ -180,10 +178,8 @@ class _HomeScreenState extends State<HomeScreen> {
               'Scan',
               style: TextStyle(
                 fontSize: 11,
-                fontWeight:
-                    isActive ? FontWeight.w600 : FontWeight.w400,
-                color:
-                    isActive ? AppColors.primary : AppColors.textLight,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                color: isActive ? AppColors.primary : AppColors.textLight,
               ),
             ),
           ],

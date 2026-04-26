@@ -22,14 +22,12 @@ class _SplashScreenState extends State<SplashScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     );
-
     _fadeAnim = Tween<double>(begin: 0, end: 1).animate(
       CurvedAnimation(parent: _controller, curve: const Interval(0, 0.6)),
     );
     _scaleAnim = Tween<double>(begin: 0.75, end: 1.0).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
     );
-
     _controller.forward();
 
     Future.delayed(const Duration(seconds: 3), () {
@@ -65,7 +63,7 @@ class _SplashScreenState extends State<SplashScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Leaf icon using Flutter icons
+                // ✅ eco_outlined — matches Plantum leaf icon style
                 Container(
                   width: 100,
                   height: 100,
@@ -74,7 +72,7 @@ class _SplashScreenState extends State<SplashScreen>
                     borderRadius: BorderRadius.circular(28),
                   ),
                   child: const Icon(
-                    Icons.eco_rounded,
+                    Icons.eco_outlined, // ✅ outlined not filled
                     size: 60,
                     color: Colors.white,
                   ),
@@ -87,6 +85,7 @@ class _SplashScreenState extends State<SplashScreen>
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                     letterSpacing: 0.5,
+                    fontFamily: 'Roboto', // ✅ explicit Roboto
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -96,6 +95,7 @@ class _SplashScreenState extends State<SplashScreen>
                     fontSize: 14,
                     color: Colors.white.withOpacity(0.80),
                     letterSpacing: 0.3,
+                    fontFamily: 'Roboto',
                   ),
                 ),
                 const SizedBox(height: 60),
