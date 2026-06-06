@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
+import 'package:plantcare/logic/scan_cubit.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 import '../theme/app_theme.dart';
 import 'result_screen.dart';
@@ -568,13 +570,48 @@ class _ScanScreenState extends State<ScanScreen> {
       appBar: AppBar(
         title: const Text('Scan plant'),
       ),
-      body: _buildScanView(),
-    );
-  }
+      body: BlocConsumer<ScanCubit, ScanState>(
+      listener: (context, state) {
+        if (state is ScanSuccess) {
+          // ✅ When AI is done, navigate to results automatically
+          Navigator.pushNamed(
+            context, 
+            '/result', 
+            arguments: {'label': state.label, 'confidence': state.confidence}
+          );
+        } else if (state is ScanError) {
+          _showError(state.message);
+        }
+      },
+      builder: (context, state) {
+        return Stack(
+          children: [
+            _buildScanView(state),
+            if (state is ScanLoading)
+              Container(
+                color: Colors.black54,
+                child: const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(color: Colors.white),
+                      SizedBox(height: 16),
+                      Text("Analyzing Leaf Health...", 
+                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}
 
   // ── Scan view ───────────────────────────────────────────────
 
-  Widget _buildScanView() {
+  Widget _buildScanView(ScanState state) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -724,7 +761,7 @@ class _ScanScreenState extends State<ScanScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _isAnalysing
+                  onPressed: state is ScanLoading
                       ? null
                       : () => _pickImage(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library_outlined,
@@ -743,7 +780,7 @@ class _ScanScreenState extends State<ScanScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: _isAnalysing
+                  onPressed: state is ScanLoading
                       ? null
                       : () => _pickImage(ImageSource.camera),
                   icon: const Icon(Icons.camera_alt_outlined,

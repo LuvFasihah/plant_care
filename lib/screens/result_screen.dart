@@ -1,7 +1,11 @@
 import 'dart:io';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../services/database_service.dart';
+import '../services/notification_service.dart';
+import '../logic/journal_cubit.dart';
+
 
 // ── Extended disease knowledge ─────────────────────────────────
 
@@ -457,7 +461,6 @@ class ResultScreen extends StatefulWidget {
 }
 
 class _ResultScreenState extends State<ResultScreen> {
-  final DatabaseService _db = DatabaseService();
   bool _saved = false;
   int _activeTab = 0; // 0=Overview 1=Treatment 2=Prevention
 
@@ -493,11 +496,22 @@ class _ResultScreenState extends State<ResultScreen> {
         imagePath: widget.image?.path ?? '',
         scannedAt: DateTime.now(),
       );
-      await _db.insertScan(record);
+      context.read<JournalCubit>().addScan(record);
+      final notificationService = context.read<NotificationService>();
+      if (!isHealthy) {
+        await notificationService.scheduleTreatmentReminder(
+          plantName: d.plant,
+          treatment: widget.label, // Passes the identified disease name or care action
+          daysFromNow: 3,       // Remind them 3 days from today
+          hour: 18,             // Reminds them at 6:00 PM (18:00)
+          minute: 0,
+        );
+      }
       setState(() => _saved = true);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Row(children: [
+          content: Row(
+            children: [
             const Icon(Icons.check_circle_outline,
                 color: Colors.white, size: 18),
             const SizedBox(width: 8),

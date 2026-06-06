@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';  
+import '../logic/scan_cubit.dart';
 import '../theme/app_theme.dart';
 import 'scan_screen.dart';
 
@@ -13,7 +15,6 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
   String? _selectedPlant;
   final Set<String> _selectedSymptoms = {};
 
-  // ✅ Emoji ONLY for plant names — correct Plantum usage
   final List<Map<String, dynamic>> _plants = [
     {'name': 'Tomato',     'emoji': '🍅', 'diseases': 10},
     {'name': 'Chili',      'emoji': '🌶️', 'diseases': 2},
@@ -28,7 +29,7 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
     {'name': 'Other',      'emoji': '🌿', 'diseases': 38},
   ];
 
-  // ✅ All outlined icons for symptom chips
+
   final List<Map<String, dynamic>> _symptoms = [
     {'label': 'Yellow spots',   'icon': Icons.circle_outlined,       'color': 0xFFF9A825},
     {'label': 'Brown patches',  'icon': Icons.crop_square_outlined,  'color': 0xFF5D4037},
@@ -40,40 +41,81 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return BlocConsumer<ScanCubit, ScanState>(
+    listener: (context, state) {
+      if (state is ScanSuccess) {
+        Navigator.pushNamed(
+          context,
+          '/result',
+          arguments: {
+            'label': state.label,
+            'confidence': state.confidence,
+          },
+        );
+      } else if (state is ScanError) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(state.message)),
+        );
+      }
+    },
+    builder: (context, state) {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        // ✅ No emoji in AppBar title — matches Plantum
         title: const Text('Diagnose Plant'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body:Stack(
           children: [
-            _buildIntroCard(),
-            const SizedBox(height: 24),
-            // ✅ sentence case section titles
-            _buildSectionTitle('Select your plant', 'Optional — helps narrow the result'),
-            const SizedBox(height: 12),
-            _buildPlantGrid(),
-            const SizedBox(height: 24),
-            _buildSectionTitle('Visible symptoms', 'Optional — select all that apply'),
-            const SizedBox(height: 12),
-            _buildSymptomChips(),
-            const SizedBox(height: 24),
-            _buildSectionTitle('How to take a good photo', null),
-            const SizedBox(height: 12),
-            _buildPhotoGuide(),
-            const SizedBox(height: 28),
-            _buildScanButtons(),
-            const SizedBox(height: 16),
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildIntroCard(),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle('Select your plant', 'Optional — helps narrow the result'),
+                  const SizedBox(height: 12),
+                  _buildPlantGrid(),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle('Visible symptoms', 'Optional — select all that apply'),
+                  const SizedBox(height: 12),
+                  _buildSymptomChips(),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle('How to take a good photo', null),
+                  const SizedBox(height: 12),
+                  _buildPhotoGuide(),
+                  const SizedBox(height: 28),
+                  // ✅ Pass the state into your scan buttons so they can disable when loading
+                  _buildScanButtons(state),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+            
+            // ✅ Show a professional loader overlay while MobileNetV2 is processing
+            if (state is ScanLoading)
+              Container(
+                color: Colors.black54,
+                child: const Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(color: Colors.white),
+                      const SizedBox(height: 16),
+                      Text(
+                        "Analyzing Plant Health...",
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
-      ),
-    );
-  }
-
+      );
+    },
+  ); 
+}
   // ── Intro card ───────────────────────────────────────────────
 
   Widget _buildIntroCard() {
@@ -352,13 +394,14 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
 
   // ── Scan buttons ─────────────────────────────────────────────
 
-  Widget _buildScanButtons() {
+  Widget _buildScanButtons(ScanState state) {
+    final bool isBusy = state is ScanLoading;
     return Column(
       children: [
         SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
-            onPressed: () => Navigator.push(
+            onPressed: isBusy ? null : () => Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => ScanScreen(

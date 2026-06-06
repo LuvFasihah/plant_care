@@ -44,59 +44,55 @@ class _HomeScreenState extends State<HomeScreen> {
         children: _tabs,
       ),
       bottomNavigationBar: _buildBottomNav(),
+      extendBody: true, // ✅ content goes under the curved nav bar
     );
   }
 
   Widget _buildBottomNav() {
     return Container(
+      height: 90,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.divider, width: 0.8),
-        ),
+        borderRadius: BorderRadius.circular(30),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
+            color: Colors.black.withOpacity(0.12),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: SafeArea(
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              // ✅ All outlined icons — matches PictureThis & Plantum
-              _buildNavItem(
-                index: 0,
-                icon: Icons.home_outlined,           // ✅ outlined
-                activeIcon: Icons.home_rounded,
-                label: 'Home',
-              ),
-              _buildNavItem(
-                index: 1,
-                icon: Icons.medical_services_outlined, // ✅ outlined
-                activeIcon: Icons.medical_services_rounded,
-                label: 'Diagnose',
-              ),
-              _buildScanFab(),
-              _buildNavItem(
-                index: 3,
-                icon: Icons.history_outlined,         // ✅ outlined
-                activeIcon: Icons.history_rounded,
-                label: 'History',
-              ),
-              _buildNavItem(
-                index: 4,
-                icon: Icons.person_outline_rounded,   // ✅ outlined
-                activeIcon: Icons.person_rounded,
-                label: 'Profile',
-              ),
-            ],
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildNavItem(
+            index: 0,
+            icon: Icons.home_outlined,
+            activeIcon: Icons.home_rounded,
+            label: 'Home',
           ),
-        ),
+          _buildNavItem(
+            index: 1,
+            icon: Icons.medical_services_outlined,
+            activeIcon: Icons.medical_services_rounded,
+            label: 'Diagnose',
+          ),
+          // Centre scan FAB — raised above the bar like Plantum
+          _buildScanFab(),
+          _buildNavItem(
+            index: 3,
+            icon: Icons.history_outlined,
+            activeIcon: Icons.history_rounded,
+            label: 'History',
+          ),
+          _buildNavItem(
+            index: 4,
+            icon: Icons.person_outline_rounded,
+            activeIcon: Icons.person_rounded,
+            label: 'Profile',
+          ),
+        ],
       ),
     );
   }
@@ -120,7 +116,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Icon(
                 isActive ? activeIcon : icon,
                 key: ValueKey(isActive),
-                color: isActive ? AppColors.primary : AppColors.textLight,
+                color: isActive
+                    ? AppColors.primary
+                    : AppColors.textLight,
                 size: 24,
               ),
             ),
@@ -129,8 +127,11 @@ class _HomeScreenState extends State<HomeScreen> {
               label,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                color: isActive ? AppColors.primary : AppColors.textLight,
+                fontWeight:
+                    isActive ? FontWeight.w600 : FontWeight.w400,
+                color: isActive
+                    ? AppColors.primary
+                    : AppColors.textLight,
               ),
             ),
           ],
@@ -151,35 +152,30 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: isActive ? AppColors.primary : AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primary.withOpacity(0.4),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              // ✅ document_scanner_outlined — more fitting than filled
-              child: const Icon(
-                Icons.document_scanner_outlined,
-                color: Colors.white,
-                size: 26,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Scan',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                color: isActive ? AppColors.primary : AppColors.textLight,
+            // ✅ Raised circle FAB like Plantum — pops above the bar
+            Transform.translate(
+              offset: const Offset(0, -18),
+              child: Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? AppColors.primary
+                      : AppColors.primaryLight,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withOpacity(0.45),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.document_scanner_outlined,
+                  color: Colors.white,
+                  size: 28,
+                ),
               ),
             ),
           ],

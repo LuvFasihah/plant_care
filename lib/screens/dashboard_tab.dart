@@ -1,89 +1,66 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../logic/journal_cubit.dart';
 import '../theme/app_theme.dart';
-import '../services/database_service.dart';
 
-class DashboardTab extends StatefulWidget {
+class DashboardTab extends StatelessWidget {
   final VoidCallback? onScanNow;
 
   const DashboardTab({super.key, this.onScanNow});
 
   @override
-  State<DashboardTab> createState() => _DashboardTabState();
-}
-
-class _DashboardTabState extends State<DashboardTab> {
-  final DatabaseService _db = DatabaseService();
-
-  int _totalScans = 0;
-  int _detected = 0;
-  int _healthy = 0;
-  List<ScanRecord> _recentScans = [];
-  bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadStats();
-  }
-
-  Future<void> _loadStats() async {
-    try {
-      final total   = await _db.getTotalScans();
-      final diseased = await _db.getDiseasedCount();
-      final healthy  = await _db.getHealthyCount();
-      final recent   = await _db.getRecentScans(limit: 3);
-      if (mounted) {
-        setState(() {
-          _totalScans  = total;
-          _detected    = diseased;
-          _healthy     = healthy;
-          _recentScans = recent;
-          _isLoading   = false;
-        });
-      }
-    } catch (e) {
-      debugPrint('❌ Dashboard load error: $e');
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: RefreshIndicator(
-        onRefresh: _loadStats,
-        color: AppColors.primary,
-        child: SafeArea(
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(child: _buildHeader()),
-              SliverToBoxAdapter(child: _buildStatsRow()),
-              SliverToBoxAdapter(child: _buildQuickScanBanner()),
-              SliverToBoxAdapter(child: _buildSectionLabel('Supported Plants')),
-              SliverToBoxAdapter(child: _buildPlantChips()),
-              SliverToBoxAdapter(child: _buildSectionLabel('Recent Activity')),
-              SliverToBoxAdapter(child: _buildRecentActivity()),
-              SliverToBoxAdapter(child: _buildSectionLabel('Care Tips')),
-              SliverToBoxAdapter(child: _buildCareTips()),
-              const SliverToBoxAdapter(child: SizedBox(height: 32)),
-            ],
-          ),
-        ),
+      body: BlocBuilder<JournalCubit, JournalState>(
+        builder: (context, state) {
+
+        final totalScans = state.scans.length;
+          final healthyCount = state.scans.where((s) => s.isHealthy).length;
+          final diseasedCount = totalScans - healthyCount;
+          final recentScans = state.scans.take(3).toList();
+
+          return RefreshIndicator(
+            onRefresh: () => context.read<JournalCubit>().loadJournal(),
+            color: AppColors.primary,
+            child: SafeArea(
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(child: _buildHeader()),
+                  SliverToBoxAdapter(
+                    child: _buildStatsRow(
+                      isLoading: state.isLoading,
+                      total: totalScans,
+                      diseased: diseasedCount,
+                      healthy: healthyCount,
+                    ),
+                  ),
+                  SliverToBoxAdapter(child: _buildQuickScanBanner()),
+                  SliverToBoxAdapter(child: _buildSectionLabel('Supported Plants')),
+                  SliverToBoxAdapter(child: _buildPlantChips()),
+                  SliverToBoxAdapter(child: _buildSectionLabel('Recent Activity')),
+                  SliverToBoxAdapter(
+                    child: _buildRecentActivity(
+                      isLoading: state.isLoading,
+                      recentScans: recentScans,
+                    ),
+                  ),
+                  SliverToBoxAdapter(child: _buildSectionLabel('Care Tips')),
+                  SliverToBoxAdapter(child: _buildCareTips()),
+                  const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 
   // ── Header ───────────────────────────────────────────────────
-
-  Widget _buildHeader() {
+Widget _buildHeader() {
     final hour = DateTime.now().hour;
-    // ✅ Emoji only in greeting — matches Plantum pattern
-    final greeting = hour < 12
-        ? 'Good morning'
-        : hour < 17
-            ? 'Good afternoon'
-            : 'Good evening';
+    final greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
@@ -93,74 +70,52 @@ class _DashboardTabState extends State<DashboardTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ✅ emoji only in greeting message, not in titles
-                Text(
-                  '$greeting, Najwa 👋',
-                  style: const TextStyle(
-                      fontSize: 13, color: AppColors.textMid),
-                ),
+                Text('$greeting, Najwa 👋', style: const TextStyle(fontSize: 13, color: AppColors.textMid)),
                 const SizedBox(height: 2),
                 const Text(
                   'Plant Health Dashboard',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark,
-                  ),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.textDark),
                 ),
               ],
             ),
           ),
-          // ✅ notifications_outlined — not filled
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.primaryPale,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.notifications_outlined, // ✅ outlined
-              color: AppColors.primary,
-              size: 22,
-            ),
-          ),
+          _buildNotificationIcon(),
         ],
       ),
     );
   }
 
-  // ── Stats row ────────────────────────────────────────────────
+  Widget _buildNotificationIcon() {
+    return Container(
+      width: 44, height: 44,
+      decoration: BoxDecoration(color: AppColors.primaryPale, borderRadius: BorderRadius.circular(14)),
+      child: const Icon(Icons.notifications_outlined, color: AppColors.primary, size: 22),
+    );
+  }
 
-  Widget _buildStatsRow() {
-    final totalVal    = _isLoading ? '—' : '$_totalScans';
-    final detectedVal = _isLoading ? '—' : '$_detected';
-    final healthyVal  = _isLoading ? '—' : '$_healthy';
-
+  // --- Stats Row ---
+  Widget _buildStatsRow({required bool isLoading, required int total, required int diseased, required int healthy}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
       child: Row(
         children: [
-          // ✅ document_scanner_outlined — not filled
           _StatCard(
             label: 'Scans Done',
-            value: totalVal,
+            value: isLoading ? '—' : '$total',
             icon: Icons.document_scanner_outlined,
             color: AppColors.primary,
           ),
           const SizedBox(width: 10),
-          // ✅ pest_control_rounded — consistent with scan result
           _StatCard(
             label: 'Detected',
-            value: detectedVal,
+            value: isLoading ? '—' : '$diseased',
             icon: Icons.pest_control_rounded,
             color: AppColors.red,
           ),
           const SizedBox(width: 10),
-          // ✅ check_circle_outline_rounded — outlined style
           _StatCard(
             label: 'Healthy',
-            value: healthyVal,
+            value: isLoading ? '—' : '$healthy',
             icon: Icons.check_circle_outline_rounded,
             color: AppColors.teal,
           ),
@@ -168,9 +123,45 @@ class _DashboardTabState extends State<DashboardTab> {
       ),
     );
   }
+  // ── Recent activity — real SQLite data ───────────────────────
+Widget _buildRecentActivity({required bool isLoading, required List recentScans}) {
+    if (isLoading) {
+      return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
+    }
 
-  // ── Quick scan banner ────────────────────────────────────────
+    if (recentScans.isEmpty) {
+      return _buildEmptyState();
+    }
 
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        children: recentScans.map((scan) => _ActivityTile(scan: scan)).toList(),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.divider, width: 0.8),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.eco_outlined, color: AppColors.primary, size: 22),
+            SizedBox(width: 12),
+            Text('No scans yet — tap Scan to get started!', style: TextStyle(fontSize: 13, color: AppColors.textMid)),
+          ],
+        ),
+      ),
+    );
+  }
+   // --- Quick scan banner ---
   Widget _buildQuickScanBanner() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
@@ -187,99 +178,51 @@ class _DashboardTabState extends State<DashboardTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    // ✅ No emoji in badge — just text like Plantum
                     child: const Text(
                       'AI-Powered Detection',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w500),
                     ),
                   ),
                   const SizedBox(height: 10),
                   const Text(
                     'Scan your plant\nfor disease now',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      height: 1.3,
-                    ),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white, height: 1.3),
                   ),
                   const SizedBox(height: 14),
                   ElevatedButton(
-                    onPressed: widget.onScanNow,
+                    onPressed: onScanNow,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 10),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                      textStyle: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     child: const Text('Scan Now'),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 16),
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              // ✅ eco_outlined for banner decoration
-              child: const Icon(
-                Icons.eco_outlined, // ✅ outlined
-                color: Colors.white,
-                size: 48,
-              ),
-            ),
+            const Icon(Icons.eco_outlined, color: Colors.white, size: 48),
           ],
         ),
       ),
     );
   }
 
-  // ── Section label ────────────────────────────────────────────
-
   Widget _buildSectionLabel(String title) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
         child: Text(
           title,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textDark),
         ),
       );
 
-  // ── Plant chips ───────────────────────────────────────────────
-  // ✅ Emoji ONLY in plant name chips — correct Plantum usage
-
   Widget _buildPlantChips() {
-    final plants = [
-      ('Tomato', '🍅'),
-      ('Chili', '🌶️'),
-      ('Rice', '🌾'),
-      ('Hibiscus', '🌺'),
-      ('Orchid', '🌸'),
-      ('Potato', '🥔'),
-      ('Corn', '🌽'),
-    ];
-
+    final plants = [('Tomato', '🍅'), ('Chili', ''), ('Rice', '🌾'), ('Potato', '🥔')];
     return SizedBox(
       height: 48,
       child: ListView.separated(
@@ -288,10 +231,8 @@ class _DashboardTabState extends State<DashboardTab> {
         itemCount: plants.length,
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (_, i) {
-          final (name, emoji) = plants[i];
           return Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(24),
@@ -299,16 +240,9 @@ class _DashboardTabState extends State<DashboardTab> {
             ),
             child: Row(
               children: [
-                Text(emoji, style: const TextStyle(fontSize: 16)),
+                Text(plants[i].$2),
                 const SizedBox(width: 6),
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textDark,
-                  ),
-                ),
+                Text(plants[i].$1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
               ],
             ),
           );
@@ -317,146 +251,8 @@ class _DashboardTabState extends State<DashboardTab> {
     );
   }
 
-  // ── Recent activity — real SQLite data ───────────────────────
-
-  Widget _buildRecentActivity() {
-    if (_isLoading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Center(
-            child: CircularProgressIndicator(color: AppColors.primary)),
-      );
-    }
-
-    if (_recentScans.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.divider, width: 0.8),
-          ),
-          child: Row(
-            children: [
-              // ✅ eco_outlined for empty state
-              const Icon(Icons.eco_outlined,
-                  color: AppColors.primary, size: 22),
-              const SizedBox(width: 12),
-              const Text(
-                'No scans yet — tap Scan to get started!',
-                style:
-                    TextStyle(fontSize: 13, color: AppColors.textMid),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        children: _recentScans.map((record) {
-          final color =
-              record.isHealthy ? AppColors.teal : AppColors.red;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
-                border:
-                    Border.all(color: AppColors.divider, width: 0.8),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: color.withOpacity(0.10),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      // ✅ outlined icons for activity items
-                      record.isHealthy
-                          ? Icons.check_circle_outline_rounded
-                          : Icons.warning_amber_rounded,
-                      color: color,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          record.plant,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textDark,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          record.displayName,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: color,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryPale,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        // ✅ 1 decimal place — matches Plantum
-                        child: Text(
-                          '${record.confidence.toStringAsFixed(1)}%',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      // ✅ relative time — matches Plantum
-                      Text(
-                        record.timeAgo,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: AppColors.textLight,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
   // ── Care tips ─────────────────────────────────────────────────
   // ✅ All outlined icons, correct colours per tip type
-
   Widget _buildCareTips() {
     final tips = [
       (
@@ -574,6 +370,100 @@ class _StatCard extends StatelessWidget {
             Text(label,
                 style: const TextStyle(
                     fontSize: 11, color: AppColors.textMid)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+class _ActivityTile extends StatelessWidget {
+  final dynamic scan; // Replace 'dynamic' with your ScanRecord model name
+
+  const _ActivityTile({required this.scan});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = scan.isHealthy ? AppColors.teal : AppColors.red;
+    
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.divider, width: 0.8),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                scan.isHealthy 
+                  ? Icons.check_circle_outline_rounded 
+                  : Icons.warning_amber_rounded,
+                color: color,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    scan.plant, // Matches your ScanRecord field
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    scan.displayName,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: color,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryPale,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${scan.confidence.toStringAsFixed(1)}%',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  scan.timeAgo,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppColors.textLight,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
