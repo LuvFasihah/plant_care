@@ -1,7 +1,8 @@
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
-import 'package:image/image.dart' as img; // Add this to pubspec.yaml
+import 'package:image/image.dart' as img;
 
 abstract class ScanState {}
 class ScanInitial extends ScanState {}
@@ -26,9 +27,9 @@ class ScanCubit extends Cubit<ScanState> {
       // Load the MobileNetV2 model
       _interpreter = await Interpreter.fromAsset('assets/plant_model.tflite');
       
-      // ✅ Load labels from assets (Make sure labels.txt is in your pubspec)
-      final labelData = await File('assets/labels.txt').readAsLines();
-      _labels = labelData;
+      // ✅ Load labels from assets using rootBundle (correct for Flutter assets)
+      final labelData = await rootBundle.loadString('assets/labels.txt');
+      _labels = labelData.split('\n').where((l) => l.trim().isNotEmpty).toList();
       
     } catch (e) {
       emit(ScanError("Failed to load AI assets: $e"));

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../logic/journal_cubit.dart';
 import '../theme/app_theme.dart';
 
@@ -70,7 +71,7 @@ Widget _buildHeader() {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('$greeting, Najwa 👋', style: const TextStyle(fontSize: 13, color: AppColors.textMid)),
+                Text('$greeting, ${_getFirstName()} 👋', style: const TextStyle(fontSize: 13, color: AppColors.textMid)),
                 const SizedBox(height: 2),
                 const Text(
                   'Plant Health Dashboard',
@@ -84,6 +85,17 @@ Widget _buildHeader() {
       ),
     );
   }
+
+String _getFirstName() {
+  final user = Supabase.instance.client.auth.currentUser;
+  final fullName = (user?.userMetadata?['full_name'] as String?)?.trim()
+      ?? (user?.userMetadata?['name'] as String?)?.trim()
+      ?? user?.email
+      ?? 'there';
+
+  // Return only the first word (first name)
+  return fullName.split(' ').first;
+}
 
   Widget _buildNotificationIcon() {
     return Container(
@@ -123,6 +135,7 @@ Widget _buildHeader() {
       ),
     );
   }
+  
   // ── Recent activity — real SQLite data ───────────────────────
 Widget _buildRecentActivity({required bool isLoading, required List recentScans}) {
     if (isLoading) {

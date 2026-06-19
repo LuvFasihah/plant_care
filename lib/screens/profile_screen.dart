@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
 import '../services/notification_service.dart';
+import 'login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -177,7 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: const Text('Profile & preferences'),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -201,6 +203,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 10),
             _buildModelInfoCard(),
             const SizedBox(height: 32),
+            _buildSignOutButton(),
+            const SizedBox(height: 32),
           ],
         ),
       ),
@@ -222,70 +226,85 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ── Profile card ───────────────────────────────────────────
 
   Widget _buildProfileCard() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF2E7D32), Color(0xFF5D4037)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
+  final user = Supabase.instance.client.auth.currentUser;
+
+  // Prefer display name from metadata, fall back to email
+  final fullName = (user?.userMetadata?['full_name'] as String?)?.trim()
+      ?? (user?.userMetadata?['name'] as String?)?.trim()
+      ?? user?.email
+      ?? 'User';
+
+  // Generate initials: take up to 2 words, first letter each
+  final initials = fullName
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .take(2)
+      .map((w) => w[0].toUpperCase())
+      .join();
+
+  return Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xFF2E7D32), Color(0xFF5D4037)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.20),
-              borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.20),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Center(
+            child: Text(
+              initials,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
-            child: const Center(
-              child: Text(
-                'NF',
-                style: TextStyle(
-                  fontSize: 20,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                fullName,
+                style: const TextStyle(
+                  fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
                 ),
               ),
-            ),
+              const SizedBox(height: 3),
+              const Text(
+                'Home Gardener · Malaysia',
+                style: TextStyle(fontSize: 12, color: Colors.white70),
+              ),
+              const SizedBox(height: 6),
+              const Row(
+                children: [
+                  _ProfileBadge('MobileNetV2'),
+                  SizedBox(width: 8),
+                  _ProfileBadge('38 classes'),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Nur Fasihah Najwa',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'Home Gardener · Malaysia',
-                  style: TextStyle(
-                      fontSize: 12, color: Colors.white70),
-                ),
-                SizedBox(height: 6),
-                Row(
-                  children: [
-                    _ProfileBadge('MobileNetV2'),
-                    SizedBox(width: 8),
-                    _ProfileBadge('38 classes'),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
+}
 
   // ── Recommendation card ────────────────────────────────────
 
@@ -435,6 +454,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
             showTimePicker: false,
           ),
         ],
+      ),
+    );
+  }
+
+  // ── Sign out ───────────────────────────────────────────────
+
+  Future<void> _signOut() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Sign out?',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        content: const Text('You will be returned to the login screen.',
+            style: TextStyle(fontSize: 14)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sign out',
+                style: TextStyle(color: AppColors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      await Supabase.instance.client.auth.signOut();
+      if (mounted) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (_) => false,
+        );
+      }
+    }
+  }
+
+  Widget _buildSignOutButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 50,
+      child: OutlinedButton.icon(
+        onPressed: _signOut,
+        icon: const Icon(Icons.logout_rounded, size: 18, color: AppColors.red),
+        label: const Text(
+          'Sign out',
+          style: TextStyle(
+            color: AppColors.red,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: AppColors.red, width: 1.2),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+        ),
       ),
     );
   }
