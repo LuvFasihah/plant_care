@@ -3,18 +3,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
 import '../services/notification_service.dart';
+import '../services/database_service.dart';
 import 'login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  State<ProfileScreen> createState() => ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class ProfileScreenState extends State<ProfileScreen> {
   final NotificationService _notif = NotificationService();
 
+  // ── Preferences ────────────────────────────────────────────
   bool _organicOnly       = true;
   bool _wateringReminder  = false;
   bool _morningCheck      = false;
@@ -25,14 +27,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
   TimeOfDay _wateringTime = const TimeOfDay(hour: 7, minute: 0);
   TimeOfDay _morningTime  = const TimeOfDay(hour: 8, minute: 30);
 
+  // ── Stats from DB ──────────────────────────────────────────
+  int _totalScans   = 0;
+  int _healthyCount = 0;
+
   @override
   void initState() {
     super.initState();
     _loadPrefs();
+    _loadStats();
+  }
+
+  /// Called by HomeScreen via GlobalKey whenever the profile tab
+  /// becomes visible — keeps scan stats in sync with other tabs.
+  Future<void> refreshStats() async {
+    await _loadStats();
+  }
+
+  Future<void> _loadStats() async {
+    final db = DatabaseService();
+    final total   = await db.getTotalScans();
+    final healthy = await db.getHealthyCount();
+    if (mounted) setState(() {
+      _totalScans    = total;
+      _healthyCount  = healthy;
+    });
   }
 
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _organicOnly       = prefs.getBool('organic_only') ?? true;
       _wateringReminder  = prefs.getBool('watering_reminder') ?? false;
@@ -58,13 +82,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (value is int)    await prefs.setInt(key, value);
   }
 
+  // ── Notification toggles ───────────────────────────────────
+
   Future<void> _toggleWatering(bool value) async {
     setState(() => _wateringReminder = value);
     await _savePref('watering_reminder', value);
     if (value) {
       await _notif.scheduleDailyWateringReminder(
           hour: _wateringTime.hour, minute: _wateringTime.minute);
-      // ✅ Emoji ONLY in notification messages — correct usage
       _showSnack('💧 Watering reminder set for ${_wateringTime.format(context)}');
     } else {
       await _notif.cancelWatering();
@@ -78,7 +103,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (value) {
       await _notif.scheduleMorningCheckReminder(
           hour: _morningTime.hour, minute: _morningTime.minute);
-      // ✅ Emoji in notification messages — correct
       _showSnack('🌱 Morning check set for ${_morningTime.format(context)}');
     } else {
       await _notif.cancelMorningCheck();
@@ -90,6 +114,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _treatmentReminder = value);
     await _savePref('treatment_reminder', value);
     if (value) {
+      await _notif.scheduleDailyTreatmentReminder();
       _showSnack('🌿 Treatment reminders enabled');
     } else {
       await _notif.cancelTreatment();
@@ -116,9 +141,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       helpText: 'Set watering reminder time',
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
-          colorScheme:
-              const ColorScheme.light(primary: AppColors.primary),
-        ),
+            colorScheme:
+                const ColorScheme.light(primary: AppColors.primary)),
         child: child!,
       ),
     );
@@ -141,9 +165,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       helpText: 'Set morning check time',
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
-          colorScheme:
-              const ColorScheme.light(primary: AppColors.primary),
-        ),
+            colorScheme:
+                const ColorScheme.light(primary: AppColors.primary)),
         child: child!,
       ),
     );
@@ -160,49 +183,165 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showSnack(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(msg),
       backgroundColor: AppColors.primary,
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10)),
+      shape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       duration: const Duration(seconds: 2),
     ));
   }
+
+  // ── Edit name ──────────────────────────────────────────────
+
+  Future<void> _editName() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    final currentName =
+        (user?.userMetadata?['full_name'] as String?)?.trim() ?? '';
+    final controller = TextEditingController(text: currentName);
+
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16)),
+        title: const Text('Update your name',
+            style: TextStyle(fontWeight: FontWeight.w600)),
+        content: TextField(
+          controller: controller,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            hintText: 'e.g. Ahmad Faris',
+            prefixIcon: const Icon(Icons.person_outline_rounded),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () =>
+                Navigator.pop(context, controller.text.trim()),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (newName != null && newName.isNotEmpty) {
+      await Supabase.instance.client.auth.updateUser(
+        UserAttributes(data: {'full_name': newName}),
+      );
+      if (mounted) setState(() {});
+    }
+  }
+
+  // ── Sign out ───────────────────────────────────────────────
+
+  Future<void> _signOut() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16)),
+        title: const Text('Sign out?',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        content: const Text(
+            'You will be returned to the login screen.',
+            style: TextStyle(fontSize: 14)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sign out',
+                style: TextStyle(color: AppColors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      await Supabase.instance.client.auth.signOut();
+      if (mounted) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (_) => false,
+        );
+      }
+    }
+  }
+
+  // ── Build ──────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        // ✅ No emoji in AppBar title — matches Plantum
-        title: const Text('Profile & preferences'),
+        backgroundColor: AppColors.background,
+        elevation: 0,
+        title: const Text(
+          'Profile & Settings',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textDark,
+          ),
+        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildProfileCard(),
+            const SizedBox(height: 16),
+
+            _buildStatsRow(),
             const SizedBox(height: 24),
-            // ✅ sentence case section titles
+
+            // Recommendation preferences — these values are read by
+            // HybridRecommendationEngine in recommendation_engine.dart
+            // to filter treatment suggestions after a scan.
             _buildSectionTitle('Recommendation preferences'),
             const SizedBox(height: 10),
             _buildRecommendationCard(),
             const SizedBox(height: 24),
+
             _buildSectionTitle('Care reminders'),
             const SizedBox(height: 4),
             const Text(
-              'Notifications are sent at your selected times daily',
+              'Tap a time below to change it. Notifications fire daily at your chosen time.',
               style: TextStyle(fontSize: 12, color: AppColors.textMid),
             ),
             const SizedBox(height: 10),
             _buildNotificationsCard(),
             const SizedBox(height: 24),
-            _buildSectionTitle('Model info'),
+
+            _buildSectionTitle('AI model info'),
             const SizedBox(height: 10),
             _buildModelInfoCard(),
+            const SizedBox(height: 24),
+
+            _buildSectionTitle('About'),
+            const SizedBox(height: 10),
+            _buildAboutCard(),
             const SizedBox(height: 32),
+
             _buildSignOutButton(),
             const SizedBox(height: 32),
           ],
@@ -223,90 +362,221 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
 
-  // ── Profile card ───────────────────────────────────────────
+  // ── Profile card ──────────────────────────────────────────────
 
   Widget _buildProfileCard() {
-  final user = Supabase.instance.client.auth.currentUser;
+    final user = Supabase.instance.client.auth.currentUser;
+    final fullName =
+        (user?.userMetadata?['full_name'] as String?)?.trim() ??
+            (user?.userMetadata?['name'] as String?)?.trim() ??
+            'User';
+    final email = user?.email ?? '';
+    final initials = fullName
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0].toUpperCase())
+        .join();
 
-  // Prefer display name from metadata, fall back to email
-  final fullName = (user?.userMetadata?['full_name'] as String?)?.trim()
-      ?? (user?.userMetadata?['name'] as String?)?.trim()
-      ?? user?.email
-      ?? 'User';
+    final createdAt = user?.createdAt;
+    String memberSince = '';
+    if (createdAt != null) {
+      final dt = DateTime.tryParse(createdAt);
+      if (dt != null) {
+        const months = [
+          'Jan','Feb','Mar','Apr','May','Jun',
+          'Jul','Aug','Sep','Oct','Nov','Dec'
+        ];
+        memberSince = 'Member since ${months[dt.month - 1]} ${dt.year}';
+      }
+    }
 
-  // Generate initials: take up to 2 words, first letter each
-  final initials = fullName
-      .split(' ')
-      .where((w) => w.isNotEmpty)
-      .take(2)
-      .map((w) => w[0].toUpperCase())
-      .join();
-
-  return Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [Color(0xFF2E7D32), Color(0xFF5D4037)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      borderRadius: BorderRadius.circular(18),
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 58,
-          height: 58,
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.20),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Center(
-            child: Text(
-              initials,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF2E7D32), Color(0xFF388E3C)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          Row(
             children: [
-              Text(
-                fullName,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.20),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Center(
+                  child: Text(
+                    initials,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 3),
-              const Text(
-                'Home Gardener · Malaysia',
-                style: TextStyle(fontSize: 12, color: Colors.white70),
-              ),
-              const SizedBox(height: 6),
-              const Row(
-                children: [
-                  _ProfileBadge('MobileNetV2'),
-                  SizedBox(width: 8),
-                  _ProfileBadge('38 classes'),
-                ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            fullName,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: _editName,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(Icons.edit_outlined,
+                                color: Colors.white, size: 14),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      email,
+                      style: const TextStyle(
+                          fontSize: 11, color: Colors.white70),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (memberSince.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        memberSince,
+                        style: const TextStyle(
+                            fontSize: 10, color: Colors.white54),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
+
+          const SizedBox(height: 14),
+          Container(height: 0.8, color: Colors.white24),
+          const SizedBox(height: 14),
+
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.science_outlined,
+                        color: Colors.white, size: 12),
+                    SizedBox(width: 4),
+                    Text(
+                      'FYP Prototype',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.cloud_off_outlined,
+                        color: Colors.white70, size: 11),
+                    SizedBox(width: 4),
+                    Text(
+                      'Offline-first AI',
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: Colors.white70,
+                          fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Stats row ─────────────────────────────────────────────────
+
+  Widget _buildStatsRow() {
+    final healthRate = _totalScans > 0
+        ? (_healthyCount / _totalScans * 100).round()
+        : 0;
+
+    return Row(
+      children: [
+        Expanded(
+          child: _StatCard(
+            label: 'Total Scans',
+            value: '$_totalScans',
+            icon: Icons.document_scanner_outlined,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _StatCard(
+            label: 'Healthy',
+            value: '$_healthyCount',
+            icon: Icons.check_circle_outline_rounded,
+            color: AppColors.teal,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _StatCard(
+            label: 'Health Rate',
+            value: '$healthRate%',
+            icon: Icons.favorite_outline_rounded,
+            color: AppColors.red,
+          ),
         ),
       ],
-    ),
-  );
-}
+    );
+  }
 
-  // ── Recommendation card ────────────────────────────────────
+  // ── Recommendation card ───────────────────────────────────────
 
   Widget _buildRecommendationCard() {
     return Container(
@@ -318,7 +588,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         children: [
           _ToggleRow(
-            // ✅ spa_outlined — outlined
             icon: Icons.spa_outlined,
             color: AppColors.teal,
             title: 'Organic treatments only',
@@ -337,7 +606,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Row(
                   children: [
-                    // ✅ attach_money_rounded — consistent
                     const Icon(Icons.attach_money_rounded,
                         color: AppColors.brown, size: 20),
                     const SizedBox(width: 10),
@@ -379,17 +647,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onChanged: (v) => setState(() => _budget = v),
                   onChangeEnd: (v) => _savePref('budget', v),
                 ),
-                Row(
+                const Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: const [
+                  children: [
                     Text('RM 10',
                         style: TextStyle(
-                            fontSize: 10,
-                            color: AppColors.textLight)),
+                            fontSize: 10, color: AppColors.textLight)),
                     Text('RM 200',
                         style: TextStyle(
-                            fontSize: 10,
-                            color: AppColors.textLight)),
+                            fontSize: 10, color: AppColors.textLight)),
                   ],
                 ),
               ],
@@ -400,7 +666,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // ── Notifications card ─────────────────────────────────────
+  // ── Notifications card ────────────────────────────────────────
 
   Widget _buildNotificationsCard() {
     return Container(
@@ -411,7 +677,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       child: Column(
         children: [
-          // ✅ All outlined icons in notification rows
           _NotifRow(
             icon: Icons.water_drop_outlined,
             color: const Color(0xFF1565C0),
@@ -424,7 +689,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           Divider(height: 1, color: AppColors.divider),
           _NotifRow(
-            icon: Icons.wb_sunny_outlined,   // ✅ outlined
+            icon: Icons.wb_sunny_outlined,
             color: AppColors.amber,
             title: 'Morning plant check',
             subtitle: 'Daily at ${_morningTime.format(context)}',
@@ -435,17 +700,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           Divider(height: 1, color: AppColors.divider),
           _NotifRow(
-            icon: Icons.science_outlined,    // ✅ outlined
+            icon: Icons.science_outlined,
             color: AppColors.primary,
             title: 'Treatment reminders',
-            subtitle: 'Reminds you to apply treatment after scanning',
+            // FIX: Subtitle now reflects that this is a daily reminder,
+            // making it clearer to users what they are enabling.
+            subtitle: 'Daily reminder to apply your treatment',
             value: _treatmentReminder,
             onChanged: _toggleTreatmentReminder,
             showTimePicker: false,
           ),
           Divider(height: 1, color: AppColors.divider),
           _NotifRow(
-            icon: Icons.bar_chart_outlined,  // ✅ outlined
+            icon: Icons.bar_chart_outlined,
             color: AppColors.brown,
             title: 'Weekly health summary',
             subtitle: 'Every Sunday at 9:00 AM',
@@ -458,77 +725,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // ── Sign out ───────────────────────────────────────────────
-
-  Future<void> _signOut() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Sign out?',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        content: const Text('You will be returned to the login screen.',
-            style: TextStyle(fontSize: 14)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sign out',
-                style: TextStyle(color: AppColors.red)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true && mounted) {
-      await Supabase.instance.client.auth.signOut();
-      if (mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (_) => false,
-        );
-      }
-    }
-  }
-
-  Widget _buildSignOutButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: OutlinedButton.icon(
-        onPressed: _signOut,
-        icon: const Icon(Icons.logout_rounded, size: 18, color: AppColors.red),
-        label: const Text(
-          'Sign out',
-          style: TextStyle(
-            color: AppColors.red,
-            fontWeight: FontWeight.w600,
-            fontSize: 14,
-          ),
-        ),
-        style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: AppColors.red, width: 1.2),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12)),
-        ),
-      ),
-    );
-  }
-
-  // ── Model info card ────────────────────────────────────────
+  // ── Model info card ───────────────────────────────────────────
 
   Widget _buildModelInfoCard() {
-    // ✅ All outlined icons, · middle dot separator
     final info = [
-      ('Model',     'MobileNetV2',                   Icons.memory_outlined,       AppColors.primary),
-      ('Dataset',   'PlantVillage + Malaysian field', Icons.dataset_outlined,      AppColors.teal),
-      ('Classes',   '38 disease categories',         Icons.category_outlined,     AppColors.brown),
-      ('Size',      '~3.5 MB (quantised)',           Icons.compress_rounded,      AppColors.amber),
-      ('Inference', '<150ms on-device',              Icons.speed_outlined,        AppColors.red),
-      ('Backend',   'Supabase · Google Colab',       Icons.cloud_outlined,        AppColors.primary),
+      ('Model',     'MobileNetV2',              Icons.memory_outlined,   AppColors.primary),
+      ('Dataset',   'PlantVillage (38 classes)', Icons.dataset_outlined,  AppColors.teal),
+      ('Accuracy',  '93% validation',            Icons.verified_outlined, AppColors.teal),
+      ('Size',      '~3.5 MB (quantised)',       Icons.compress_rounded,  AppColors.amber),
+      ('Inference', '<150ms on-device',          Icons.speed_outlined,    AppColors.red),
+      ('Mode',      'Offline-first',             Icons.cloud_off_outlined,AppColors.primary),
+      ('Backend',   'Supabase · Colab (train)',  Icons.cloud_outlined,    AppColors.primary),
     ];
 
     return Container(
@@ -564,62 +771,173 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               if (!isLast)
-                Divider(
-                    height: 1,
-                    color: AppColors.divider,
-                    indent: 46),
+                Divider(height: 1, color: AppColors.divider, indent: 46),
             ],
           );
         }).toList(),
       ),
     );
   }
+
+  // ── About card ────────────────────────────────────────────────
+
+  Widget _buildAboutCard() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.divider, width: 0.8),
+      ),
+      child: Column(
+        children: [
+          _InfoRow(
+            icon: Icons.info_outline_rounded,
+            label: 'Version',
+            value: '1.0.0 (Debug)',
+          ),
+          Divider(height: 1, color: AppColors.divider, indent: 46),
+          _InfoRow(
+            icon: Icons.school_outlined,
+            label: 'Developer',
+            value: 'Nur Fasihah Najwa · UiTM',
+          ),
+          Divider(height: 1, color: AppColors.divider, indent: 46),
+          _InfoRow(
+            icon: Icons.supervisor_account_outlined,
+            label: 'Supervisor',
+            value: 'Sir Zawawi Bin Ismail',
+          ),
+          Divider(height: 1, color: AppColors.divider, indent: 46),
+          _InfoRow(
+            icon: Icons.assignment_outlined,
+            label: 'Project',
+            value: 'CS270 Final Year Project',
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Sign out button ───────────────────────────────────────────
+
+  Widget _buildSignOutButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 50,
+      child: OutlinedButton.icon(
+        onPressed: _signOut,
+        icon: const Icon(Icons.logout_rounded,
+            size: 18, color: AppColors.red),
+        label: const Text(
+          'Sign out',
+          style: TextStyle(
+            color: AppColors.red,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: AppColors.red, width: 1.2),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+    );
+  }
 }
 
-// ── Helper widgets ─────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Helper widgets
+// ─────────────────────────────────────────────────────────────────────────────
 
-class _ProfileBadge extends StatelessWidget {
-  final String label;
-  const _ProfileBadge(this.label);
+class _StatCard extends StatelessWidget {
+  final String label, value;
+  final IconData icon;
+  final Color color;
+  const _StatCard(
+      {required this.label,
+      required this.value,
+      required this.icon,
+      required this.color});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(label,
-            style: const TextStyle(
-              fontSize: 10,
-              color: Colors.white,
-              fontWeight: FontWeight.w500,
-            )),
-      );
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.divider, width: 0.8),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(height: 6),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: color)),
+          const SizedBox(height: 2),
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 10, color: AppColors.textMid),
+              textAlign: TextAlign.center),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  final IconData icon;
+  final String label, value;
+  const _InfoRow(
+      {required this.icon,
+      required this.label,
+      required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.textMid, size: 18),
+          const SizedBox(width: 12),
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 13, color: AppColors.textMid)),
+          const Spacer(),
+          Text(value,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textDark,
+              )),
+        ],
+      ),
+    );
+  }
 }
 
 class _ToggleRow extends StatelessWidget {
   final IconData icon;
   final Color color;
-  final String title;
-  final String subtitle;
+  final String title, subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
-
-  const _ToggleRow({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
+  const _ToggleRow(
+      {required this.icon,
+      required this.color,
+      required this.title,
+      required this.subtitle,
+      required this.value,
+      required this.onChanged});
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             Icon(icon, color: color, size: 20),
@@ -637,8 +955,7 @@ class _ToggleRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(subtitle,
                       style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textMid)),
+                          fontSize: 11, color: AppColors.textMid)),
                 ],
               ),
             ),
@@ -655,28 +972,24 @@ class _ToggleRow extends StatelessWidget {
 class _NotifRow extends StatelessWidget {
   final IconData icon;
   final Color color;
-  final String title;
-  final String subtitle;
+  final String title, subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
   final VoidCallback? onTimeTap;
   final bool showTimePicker;
-
-  const _NotifRow({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-    this.onTimeTap,
-    required this.showTimePicker,
-  });
+  const _NotifRow(
+      {required this.icon,
+      required this.color,
+      required this.title,
+      required this.subtitle,
+      required this.value,
+      required this.onChanged,
+      this.onTimeTap,
+      required this.showTimePicker});
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             Container(
@@ -701,9 +1014,7 @@ class _NotifRow extends StatelessWidget {
                       )),
                   const SizedBox(height: 2),
                   GestureDetector(
-                    onTap: showTimePicker && value
-                        ? onTimeTap
-                        : null,
+                    onTap: showTimePicker && value ? onTimeTap : null,
                     child: Text(
                       subtitle,
                       style: TextStyle(

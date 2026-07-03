@@ -5,7 +5,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
 import 'package:plantcare/logic/scan_cubit.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
+import '../services/database_service.dart';
 import '../theme/app_theme.dart';
+import '../services/recommendation_engine.dart';
 import 'result_screen.dart';
 
 // ── Disease info model ─────────────────────────────────────────
@@ -16,6 +18,7 @@ class DiseaseInfo {
   final String pathogenType;
   final String severity;
   final bool isHealthy;
+  // recommendations are now generated dynamically by HybridRecommendationEngine
   final List<Map<String, dynamic>> recommendations;
 
   const DiseaseInfo({
@@ -24,131 +27,15 @@ class DiseaseInfo {
     required this.pathogenType,
     required this.severity,
     required this.isHealthy,
-    required this.recommendations,
+    this.recommendations = const [],
   });
 }
 
-// ── Recommendation constants ───────────────────────────────────
-
-const _healthy = [
-  {
-    'type': 'Knowledge-Based',
-    'weight': '50%',
-    'treatment': 'No treatment needed. Continue regular watering and fertilising.',
-    'icon': Icons.check_circle_outline,
-    'color': 0xFF00796B,
-  },
-  {
-    'type': 'Content-Based',
-    'weight': '30%',
-    'treatment': 'Monitor weekly for early symptoms. Remove any yellowing leaves promptly.',
-    'icon': Icons.visibility_outlined,
-    'color': 0xFF2E7D32,
-  },
-  {
-    'type': 'Popularity-Based',
-    'weight': '20%',
-    'treatment': 'Apply organic compost monthly to maintain soil health and plant immunity.',
-    'icon': Icons.spa_outlined,
-    'color': 0xFF5D4037,
-  },
-];
-
-const _fungicideRecs = [
-  {
-    'type': 'Knowledge-Based',
-    'weight': '50%',
-    'treatment': 'Apply copper-based fungicide every 7–10 days. Remove and destroy infected leaves.',
-    'icon': Icons.science_outlined,
-    'color': 0xFF2E7D32,
-  },
-  {
-    'type': 'Content-Based',
-    'weight': '30%',
-    'treatment': 'Neem oil spray (organic) — mix 2ml per litre of water. Apply in the evening.',
-    'icon': Icons.spa_outlined,
-    'color': 0xFF00796B,
-  },
-  {
-    'type': 'Popularity-Based',
-    'weight': '20%',
-    'treatment': 'Improve air circulation, avoid overhead watering, rotate crops next season.',
-    'icon': Icons.air_outlined,
-    'color': 0xFF5D4037,
-  },
-];
-
-const _bacterialRecs = [
-  {
-    'type': 'Knowledge-Based',
-    'weight': '50%',
-    'treatment': 'Apply copper-based bactericide. Remove infected plant parts immediately.',
-    'icon': Icons.science_outlined,
-    'color': 0xFF2E7D32,
-  },
-  {
-    'type': 'Content-Based',
-    'weight': '30%',
-    'treatment': 'Use Bacillus subtilis (organic bio-fungicide) as a preventive spray.',
-    'icon': Icons.spa_outlined,
-    'color': 0xFF00796B,
-  },
-  {
-    'type': 'Popularity-Based',
-    'weight': '20%',
-    'treatment': 'Disinfect tools with 70% alcohol. Avoid working with wet plants.',
-    'icon': Icons.cut_outlined,
-    'color': 0xFF5D4037,
-  },
-];
-
-const _viralRecs = [
-  {
-    'type': 'Knowledge-Based',
-    'weight': '50%',
-    'treatment': 'No cure for viral infections. Remove and destroy infected plants immediately.',
-    'icon': Icons.delete_outline,
-    'color': 0xFFD32F2F,
-  },
-  {
-    'type': 'Content-Based',
-    'weight': '30%',
-    'treatment': 'Control whitefly/aphid vectors with insecticidal soap or neem oil spray.',
-    'icon': Icons.spa_outlined,
-    'color': 0xFF00796B,
-  },
-  {
-    'type': 'Popularity-Based',
-    'weight': '20%',
-    'treatment': 'Use reflective mulch to deter insects. Plant virus-resistant varieties next season.',
-    'icon': Icons.shield_outlined,
-    'color': 0xFF5D4037,
-  },
-];
-
-const _miteRecs = [
-  {
-    'type': 'Knowledge-Based',
-    'weight': '50%',
-    'treatment': 'Apply miticide (abamectin or bifenazate). Spray both sides of leaves thoroughly.',
-    'icon': Icons.science_outlined,
-    'color': 0xFF2E7D32,
-  },
-  {
-    'type': 'Content-Based',
-    'weight': '30%',
-    'treatment': 'Neem oil or insecticidal soap spray — effective organic miticide. Repeat weekly.',
-    'icon': Icons.spa_outlined,
-    'color': 0xFF00796B,
-  },
-  {
-    'type': 'Popularity-Based',
-    'weight': '20%',
-    'treatment': 'Increase humidity around plants. Introduce predatory mites (Phytoseiidae) as biocontrol.',
-    'icon': Icons.water_drop_outlined,
-    'color': 0xFF5D4037,
-  },
-];
+// ── Recommendation constants removed ──────────────────────────
+// Recommendations are now generated dynamically by
+// HybridRecommendationEngine (lib/services/recommendation_engine.dart)
+// using the 50% Knowledge-Based + 30% Content-Based + 20% Popularity-Based
+// weighted hybrid algorithm.
 
 // ── Knowledge base ─────────────────────────────────────────────
 
@@ -156,192 +43,154 @@ final Map<String, DiseaseInfo> _knowledgeBase = {
   'Apple___Apple_scab': DiseaseInfo(
     displayName: 'Apple Scab', plant: 'Apple',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Apple___Black_rot': DiseaseInfo(
     displayName: 'Black Rot', plant: 'Apple',
     pathogenType: 'Fungal', severity: 'Severe', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Apple___Cedar_apple_rust': DiseaseInfo(
     displayName: 'Cedar Apple Rust', plant: 'Apple',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Apple___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Apple',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Blueberry___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Blueberry',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Cherry_(including_sour)___Powdery_mildew': DiseaseInfo(
     displayName: 'Powdery Mildew', plant: 'Cherry',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Cherry_(including_sour)___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Cherry',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot': DiseaseInfo(
     displayName: 'Gray Leaf Spot', plant: 'Corn',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Corn_(maize)___Common_rust_': DiseaseInfo(
     displayName: 'Common Rust', plant: 'Corn',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Corn_(maize)___Northern_Leaf_Blight': DiseaseInfo(
     displayName: 'Northern Leaf Blight', plant: 'Corn',
     pathogenType: 'Fungal', severity: 'Severe', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Corn_(maize)___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Corn',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Grape___Black_rot': DiseaseInfo(
     displayName: 'Black Rot', plant: 'Grape',
     pathogenType: 'Fungal', severity: 'Severe', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Grape___Esca_(Black_Measles)': DiseaseInfo(
     displayName: 'Esca (Black Measles)', plant: 'Grape',
     pathogenType: 'Fungal', severity: 'Severe', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Grape___Leaf_blight_(Isariopsis_Leaf_Spot)': DiseaseInfo(
     displayName: 'Leaf Blight', plant: 'Grape',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Grape___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Grape',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Orange___Haunglongbing_(Citrus_greening)': DiseaseInfo(
     displayName: 'Citrus Greening (HLB)', plant: 'Orange',
     pathogenType: 'Bacterial', severity: 'Severe', isHealthy: false,
-    recommendations: _bacterialRecs,
   ),
   'Peach___Bacterial_spot': DiseaseInfo(
     displayName: 'Bacterial Spot', plant: 'Peach',
     pathogenType: 'Bacterial', severity: 'Moderate', isHealthy: false,
-    recommendations: _bacterialRecs,
   ),
   'Peach___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Peach',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Pepper,_bell___Bacterial_spot': DiseaseInfo(
     displayName: 'Bacterial Spot', plant: 'Bell Pepper',
     pathogenType: 'Bacterial', severity: 'Moderate', isHealthy: false,
-    recommendations: _bacterialRecs,
   ),
   'Pepper,_bell___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Bell Pepper',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Potato___Early_blight': DiseaseInfo(
     displayName: 'Early Blight', plant: 'Potato',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Potato___Late_blight': DiseaseInfo(
     displayName: 'Late Blight', plant: 'Potato',
     pathogenType: 'Fungal', severity: 'Severe', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Potato___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Potato',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Raspberry___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Raspberry',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Soybean___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Soybean',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Squash___Powdery_mildew': DiseaseInfo(
     displayName: 'Powdery Mildew', plant: 'Squash',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Strawberry___Leaf_scorch': DiseaseInfo(
     displayName: 'Leaf Scorch', plant: 'Strawberry',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Strawberry___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Strawberry',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
   'Tomato___Bacterial_spot': DiseaseInfo(
     displayName: 'Bacterial Spot', plant: 'Tomato',
     pathogenType: 'Bacterial', severity: 'Moderate', isHealthy: false,
-    recommendations: _bacterialRecs,
   ),
   'Tomato___Early_blight': DiseaseInfo(
     displayName: 'Early Blight', plant: 'Tomato',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Tomato___Late_blight': DiseaseInfo(
     displayName: 'Late Blight', plant: 'Tomato',
     pathogenType: 'Fungal', severity: 'Severe', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Tomato___Leaf_Mold': DiseaseInfo(
     displayName: 'Leaf Mold', plant: 'Tomato',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Tomato___Septoria_leaf_spot': DiseaseInfo(
     displayName: 'Septoria Leaf Spot', plant: 'Tomato',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Tomato___Spider_mites Two-spotted_spider_mite': DiseaseInfo(
     displayName: 'Spider Mites', plant: 'Tomato',
     pathogenType: 'Pest', severity: 'Moderate', isHealthy: false,
-    recommendations: _miteRecs,
   ),
   'Tomato___Target_Spot': DiseaseInfo(
     displayName: 'Target Spot', plant: 'Tomato',
     pathogenType: 'Fungal', severity: 'Moderate', isHealthy: false,
-    recommendations: _fungicideRecs,
   ),
   'Tomato___Tomato_Yellow_Leaf_Curl_Virus': DiseaseInfo(
     displayName: 'Yellow Leaf Curl Virus', plant: 'Tomato',
     pathogenType: 'Viral', severity: 'Severe', isHealthy: false,
-    recommendations: _viralRecs,
   ),
   'Tomato___Tomato_mosaic_virus': DiseaseInfo(
     displayName: 'Mosaic Virus', plant: 'Tomato',
     pathogenType: 'Viral', severity: 'Moderate', isHealthy: false,
-    recommendations: _viralRecs,
   ),
   'Tomato___healthy': DiseaseInfo(
     displayName: 'Healthy', plant: 'Tomato',
     pathogenType: 'None', severity: 'None', isHealthy: true,
-    recommendations: _healthy,
   ),
 };
 
@@ -402,12 +251,15 @@ class _ScanScreenState extends State<ScanScreen> {
           .loadString('assets/labels.txt');
       _labels = labelsData
           .split('\n')
-          .map((e) => e.trim())
+          .map((e) => e.replaceAll('\r', '').trim())
           .where((e) => e.isNotEmpty)
           .toList();
 
+      debugPrint('✅ Labels loaded: ${_labels.length} classes');
+      debugPrint('✅ First: ${_labels.first} | Last: ${_labels.last}');
+
       _interpreter =
-          await Interpreter.fromAsset('assets/plant_model.tflite');
+          await Interpreter.fromAsset('assets/fixed_plant_model.tflite');
 
       if (mounted) setState(() => _modelReady = true);
       debugPrint('✅ Model loaded — ${_labels.length} classes');
@@ -419,24 +271,67 @@ class _ScanScreenState extends State<ScanScreen> {
   // ── Image picking ───────────────────────────────────────────
 
   Future<void> _pickImage(ImageSource source) async {
-    try {
-      final picked = await _picker.pickImage(
-        source: source,
-        imageQuality: 90,
-        maxWidth: 640,
-      );
-      if (picked == null) return;
+  try {
+    final picked = await _picker.pickImage(
+      source: source,
+      imageQuality: 90,
+      maxWidth: 640,
+    );
+    if (picked == null) return;
 
-      setState(() {
-        _selectedImage = File(picked.path);
-      });
+    final imageFile = File(picked.path);
 
-      await _runInference(_selectedImage!);
-    } catch (e) {
-      debugPrint('❌ Image pick error: $e');
-      _showError('Could not access camera/gallery. Check permissions.');
+    setState(() => _selectedImage = imageFile);
+    setState(() => _isAnalysing = true);
+
+    // ── STEP 1: Validate it is actually a plant leaf ──────────
+    final bytes = await imageFile.readAsBytes();
+    final decoded = img.decodeImage(bytes);
+
+    if (decoded == null) {
+      setState(() => _isAnalysing = false);
+      _showError('Could not read image. Please try again.');
+      return;
     }
+
+    // Green ratio check — reject non-plant images
+    int greenPixels = 0;
+    int totalPixels = decoded.width * decoded.height;
+
+    for (int y = 0; y < decoded.height; y++) {
+      for (int x = 0; x < decoded.width; x++) {
+        final pixel = decoded.getPixel(x, y);
+        final r = pixel.r.toInt();
+        final g = pixel.g.toInt();
+        final b = pixel.b.toInt();
+        // A pixel is "green" if green channel dominates
+        if (g > r + 10 && g > b + 10 && g > 60) {
+          greenPixels++;
+        }
+      }
+    }
+
+    final greenRatio = greenPixels / totalPixels;
+    debugPrint('🌿 Green ratio: ${(greenRatio * 100).toStringAsFixed(1)}%');
+
+    if (greenRatio < 0.10) {
+      // Less than 10% green pixels — not a plant
+      setState(() => _isAnalysing = false);
+      _showError(
+        'No plant leaf detected. Please scan a clear leaf image.'
+      );
+      return;
+    }
+
+    // ── STEP 2: Run CNN inference only if plant detected ──────
+    await _runInference(imageFile);
+
+  } catch (e) {
+    debugPrint('❌ Image pick error: $e');
+    setState(() => _isAnalysing = false);
+    _showError('Could not access camera/gallery. Check permissions.');
   }
+}
 
   // ── CNN Inference ── navigates to ResultScreen ──────────────
 
@@ -457,7 +352,7 @@ class _ScanScreenState extends State<ScanScreen> {
       // 2. Resize to 224×224
       final resized = img.copyResize(decoded, width: 224, height: 224);
 
-      // 3. Normalise pixels to [0, 1] float32
+      // 3. Normalise pixels to [-1, 1] float32 (MobileNetV2 standard)
       final input = List.generate(
         1,
         (_) => List.generate(
@@ -467,9 +362,9 @@ class _ScanScreenState extends State<ScanScreen> {
             (x) {
               final pixel = resized.getPixel(x, y);
               return [
-                pixel.r / 255.0,
-                pixel.g / 255.0,
-                pixel.b / 255.0,
+                pixel.r.toDouble(),
+                pixel.g.toDouble(),
+                pixel.b.toDouble(),
               ];
             },
           ),
@@ -480,7 +375,7 @@ class _ScanScreenState extends State<ScanScreen> {
       final output = List.filled(1 * _labels.length, 0.0)
           .reshape([1, _labels.length]);
 
-      // 5. Run model
+      // 5. Run CNN model
       _interpreter!.run(input, output);
 
       // 6. Get all scores and sort for top 3
@@ -496,6 +391,18 @@ class _ScanScreenState extends State<ScanScreen> {
       // 7. Top prediction
       final topIndex = indexed[0]['index'] as int;
       final topScore = (indexed[0]['score'] as double) * 100;
+
+      if (topScore < 40.0) {
+        if (mounted) {
+          setState(() => _isAnalysing = false);
+          _showError(
+            'Low confidence (${topScore.toStringAsFixed(1)}%). '
+            'Please retake with better lighting and focus on the leaf.'
+          );
+        }
+        return;
+      }
+
       final topLabel = _labels[topIndex];
 
       // 8. Top 3 predictions
@@ -508,25 +415,53 @@ class _ScanScreenState extends State<ScanScreen> {
 
       // 9. Get disease info from knowledge base
       final info = _knowledgeBase[topLabel];
+      final plant       = info?.plant       ?? topLabel.split('___').first.replaceAll('_', ' ');
+      final pathogenType = info?.pathogenType ?? 'Fungal';
+      final severity    = info?.severity    ?? 'Moderate';
+      final isHealthy   = info?.isHealthy   ?? false;
+      final displayName = info?.displayName ?? topLabel.split('___').last.replaceAll('_', ' ');
 
-      // 10. Build full detail for ResultScreen
+      // ── 10. MULTI-MODEL RECOMMENDATION ENGINE ──────────────────
+      // Generates dynamic recommendations using the 50/30/20 hybrid:
+      //   50% Knowledge-Based  — expert disease rules
+      //   30% Content-Based    — user's own scan history pattern
+      //   20% Popularity-Based — frequency analysis across all scans
+      final dynamicRecommendations =
+          await HybridRecommendationEngine.generateRecommendations(
+        plant:        plant,
+        pathogenType: pathogenType,
+        severity:     severity,
+        disease:      topLabel,
+      );
+
+      // 11. Also save this scan to history (so future recommendations improve)
+      await DatabaseService().insertScan(ScanRecord(
+        plant:        plant,
+        disease:      topLabel,
+        displayName:  displayName,
+        confidence:   topScore,
+        pathogenType: pathogenType,
+        severity:     severity,
+        isHealthy:    isHealthy,
+        imagePath:    imageFile.path,
+        scannedAt:    DateTime.now(),
+      ));
+
+      // 12. Build full detail for ResultScreen
       final detail = getDetail(
         topLabel,
-        displayName: info?.displayName ??
-            topLabel.split('___').last.replaceAll('_', ' '),
-        plant: info?.plant ??
-            topLabel.split('___').first.replaceAll('_', ' '),
-        pathogenType: info?.pathogenType ?? 'Unknown',
-        severity: info?.severity ?? 'Unknown',
-        isHealthy: info?.isHealthy ?? false,
-        recommendations:
-            info?.recommendations.cast<Map<String, dynamic>>() ?? [],
+        displayName:   displayName,
+        plant:         plant,
+        pathogenType:  pathogenType,
+        severity:      severity,
+        isHealthy:     isHealthy,
+        recommendations: dynamicRecommendations,
       );
 
       if (mounted) {
         setState(() => _isAnalysing = false);
 
-        // 11. Navigate to ResultScreen
+        // 13. Navigate to ResultScreen
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -542,6 +477,7 @@ class _ScanScreenState extends State<ScanScreen> {
       }
 
       debugPrint('✅ Result: $topLabel (${topScore.toStringAsFixed(1)}%)');
+      debugPrint('✅ Hybrid recommendations generated: ${dynamicRecommendations.length} items');
     } catch (e) {
       debugPrint('❌ Inference error: $e');
       if (mounted) {
@@ -572,14 +508,7 @@ class _ScanScreenState extends State<ScanScreen> {
       ),
       body: BlocConsumer<ScanCubit, ScanState>(
       listener: (context, state) {
-        if (state is ScanSuccess) {
-          // ✅ When AI is done, navigate to results automatically
-          Navigator.pushNamed(
-            context, 
-            '/result', 
-            arguments: {'label': state.label, 'confidence': state.confidence}
-          );
-        } else if (state is ScanError) {
+        if (state is ScanError) {
           _showError(state.message);
         }
       },

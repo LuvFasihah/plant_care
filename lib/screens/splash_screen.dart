@@ -79,7 +79,7 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
                 const SizedBox(height: 24),
                 const Text(
-                  'PlantCare AI',
+                  'PlantCare',
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.w700,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../logic/journal_cubit.dart';
 import '../theme/app_theme.dart';
 import 'dashboard_tab.dart';
 import 'diagnose_screen.dart';
@@ -17,22 +19,47 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
 
+  // GlobalKey lets home_screen call refreshStats() on ProfileScreen
+  // when the profile tab is tapped, keeping scan counts in sync.
+  final GlobalKey<ProfileScreenState> _profileKey =
+      GlobalKey<ProfileScreenState>();
+
   late final List<Widget> _tabs;
 
   @override
   void initState() {
     super.initState();
     _tabs = [
-      DashboardTab(onScanNow: () => setState(() => _currentIndex = 2)),
+      DashboardTab(
+        onScanNow: () => setState(() => _currentIndex = 2),
+        onViewHistory: () {
+          context.read<JournalCubit>().loadJournal();
+          setState(() => _currentIndex = 3);
+        },
+      ),
       const DiagnoseScreen(),
       const ScanScreen(),
       const HistoryScreen(),
-      const ProfileScreen(),
+      ProfileScreen(key: _profileKey),
     ];
   }
 
   void _onNavTap(int index) {
     HapticFeedback.lightImpact();
+
+    // Dashboard (0) and History (3) both use BlocBuilder<JournalCubit>.
+    // Calling loadJournal() here causes the cubit to emit a fresh state,
+    // which both screens receive instantly — no changes needed in those files.
+    if (index == 0 || index == 3) {
+      context.read<JournalCubit>().loadJournal();
+    }
+
+    // Profile (4) reads from SQLite directly, not via JournalCubit,
+    // so it needs its own refresh via GlobalKey.
+    if (index == 4) {
+      _profileKey.currentState?.refreshStats();
+    }
+
     setState(() => _currentIndex = index);
   }
 

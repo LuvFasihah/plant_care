@@ -499,7 +499,7 @@ class _ResultScreenState extends State<ResultScreen> {
       context.read<JournalCubit>().addScan(record);
       final notificationService = context.read<NotificationService>();
       if (!isHealthy) {
-        await notificationService.scheduleTreatmentReminder(
+        await notificationService.scheduleScanResultTreatment(
           plantName: d.plant,
           treatment: widget.label, // Passes the identified disease name or care action
           daysFromNow: 3,       // Remind them 3 days from today

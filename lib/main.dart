@@ -40,6 +40,10 @@ void main() async {
   final dbService = DatabaseService();
   final notificationService = NotificationService();
   await notificationService.init();
+  // FIX: re-establish any reminders the user had toggled on, since
+  // AlarmManager clears pending alarms on device reboot and this app
+  // has no native boot receiver. Self-heals on next app launch.
+  await notificationService.rescheduleFromPreferences();
 
   runApp(
     MultiBlocProvider(

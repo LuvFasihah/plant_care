@@ -25,7 +25,7 @@ class ScanCubit extends Cubit<ScanState> {
   Future<void> initModel() async {
     try {
       // Load the MobileNetV2 model
-      _interpreter = await Interpreter.fromAsset('assets/plant_model.tflite');
+      _interpreter = await Interpreter.fromAsset('assets/fixed_plant_model.tflite');
       
       // ✅ Load labels from assets using rootBundle (correct for Flutter assets)
       final labelData = await rootBundle.loadString('assets/labels.txt');

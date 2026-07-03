@@ -14,6 +14,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -51,6 +52,7 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void dispose() {
     _animController.dispose();
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -73,6 +75,9 @@ class _LoginScreenState extends State<LoginScreen>
         await _supabase.auth.signUp(
           email: _emailController.text.trim(),
           password: _passwordController.text,
+          data: {
+            'full_name': _nameController.text.trim(),
+          },
         );
       }
 
@@ -252,6 +257,27 @@ class _LoginScreenState extends State<LoginScreen>
       key: _formKey,
       child: Column(
         children: [
+          // Name field — only shown during Sign Up
+          if (!_isLogin) ...[
+            TextFormField(
+              controller: _nameController,
+              keyboardType: TextInputType.name,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              decoration: _inputDecoration(
+                label: 'What should we call you?',
+                hint: 'e.g. Faris Ali',
+                icon: Icons.person_outline_rounded,
+              ),
+              validator: (val) {
+                if (!_isLogin && (val == null || val.trim().isEmpty)) {
+                  return 'Please enter your name';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
+          ],
           // Email field
           TextFormField(
             controller: _emailController,
@@ -443,10 +469,11 @@ class _LoginScreenState extends State<LoginScreen>
             setState(() {
               _isLogin = !_isLogin;
               _formKey.currentState?.reset();
+              _nameController.clear();
             });
           },
           child: Text(
-            _isLogin ? 'Sign Up' : 'Sign In',
+            _isLogin ? 'Sign Up' : 'Log In',
             style: const TextStyle(
               color: AppColors.primary,
               fontWeight: FontWeight.w600,
