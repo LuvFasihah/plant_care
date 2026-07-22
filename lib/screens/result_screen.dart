@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../services/database_service.dart';
 import '../services/notification_service.dart';
+import '../services/recommendation_engine.dart';
 import '../logic/journal_cubit.dart';
 
 
@@ -19,7 +20,6 @@ class DiseaseDetail {
   final String howItSpreads;
   final List<String> treatmentSteps;
   final List<String> preventionTips;
-  final List<Map<String, dynamic>> recommendations;
 
   const DiseaseDetail({
     required this.displayName,
@@ -31,71 +31,14 @@ class DiseaseDetail {
     required this.howItSpreads,
     required this.treatmentSteps,
     required this.preventionTips,
-    required this.recommendations,
   });
 }
 
 // ── Knowledge base ─────────────────────────────────────────────
-
-const _fungicideRecs = [
-  {'type': 'Knowledge-Based', 'weight': '50%',
-   'treatment': 'Apply copper-based fungicide every 7–10 days. Remove and destroy infected leaves.',
-   'icon': Icons.science_outlined, 'color': 0xFF2E7D32},
-  {'type': 'Content-Based', 'weight': '30%',
-   'treatment': 'Neem oil spray (organic) — mix 2ml per litre of water. Apply in the evening.',
-   'icon': Icons.spa_outlined, 'color': 0xFF00796B},
-  {'type': 'Popularity-Based', 'weight': '20%',
-   'treatment': 'Improve air circulation, avoid overhead watering, rotate crops next season.',
-   'icon': Icons.air_outlined, 'color': 0xFF5D4037},
-];
-
-const _bacterialRecs = [
-  {'type': 'Knowledge-Based', 'weight': '50%',
-   'treatment': 'Apply copper-based bactericide. Remove infected plant parts immediately.',
-   'icon': Icons.science_outlined, 'color': 0xFF2E7D32},
-  {'type': 'Content-Based', 'weight': '30%',
-   'treatment': 'Use Bacillus subtilis (organic bio-fungicide) as a preventive spray.',
-   'icon': Icons.spa_outlined, 'color': 0xFF00796B},
-  {'type': 'Popularity-Based', 'weight': '20%',
-   'treatment': 'Disinfect tools with 70% alcohol. Avoid working with wet plants.',
-   'icon': Icons.cut_outlined, 'color': 0xFF5D4037},
-];
-
-const _viralRecs = [
-  {'type': 'Knowledge-Based', 'weight': '50%',
-   'treatment': 'No cure for viral infections. Remove and destroy infected plants immediately.',
-   'icon': Icons.delete_outline, 'color': 0xFFD32F2F},
-  {'type': 'Content-Based', 'weight': '30%',
-   'treatment': 'Control whitefly/aphid vectors with insecticidal soap or neem oil spray.',
-   'icon': Icons.spa_outlined, 'color': 0xFF00796B},
-  {'type': 'Popularity-Based', 'weight': '20%',
-   'treatment': 'Use reflective mulch to deter insects. Plant virus-resistant varieties next season.',
-   'icon': Icons.shield_outlined, 'color': 0xFF5D4037},
-];
-
-const _miteRecs = [
-  {'type': 'Knowledge-Based', 'weight': '50%',
-   'treatment': 'Apply miticide (abamectin or bifenazate). Spray both sides of leaves thoroughly.',
-   'icon': Icons.science_outlined, 'color': 0xFF2E7D32},
-  {'type': 'Content-Based', 'weight': '30%',
-   'treatment': 'Neem oil or insecticidal soap — effective organic miticide. Repeat weekly.',
-   'icon': Icons.spa_outlined, 'color': 0xFF00796B},
-  {'type': 'Popularity-Based', 'weight': '20%',
-   'treatment': 'Increase humidity around plants. Introduce predatory mites as biocontrol.',
-   'icon': Icons.water_drop_outlined, 'color': 0xFF5D4037},
-];
-
-const _healthyRecs = [
-  {'type': 'Knowledge-Based', 'weight': '50%',
-   'treatment': 'No treatment needed. Continue regular watering and fertilising.',
-   'icon': Icons.check_circle_outline, 'color': 0xFF00796B},
-  {'type': 'Content-Based', 'weight': '30%',
-   'treatment': 'Monitor weekly for early symptoms. Remove any yellowing leaves promptly.',
-   'icon': Icons.visibility_outlined, 'color': 0xFF2E7D32},
-  {'type': 'Popularity-Based', 'weight': '20%',
-   'treatment': 'Apply organic compost monthly to maintain soil health and plant immunity.',
-   'icon': Icons.spa_outlined, 'color': 0xFF5D4037},
-];
+// NOTE: Recommendation text/scoring is no longer hardcoded here.
+// It is generated live by HybridRecommendationEngine, which reads
+// from the `recommendation_pool` sqflite table (seeded from
+// assets/data/recommendation_pool.csv). See _buildOverviewTab().
 
 final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
   'Tomato___Late_blight': DiseaseDetail(
@@ -123,7 +66,6 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Space plants adequately to promote air circulation',
       'Remove plant debris from the garden after harvest',
     ],
-    recommendations: _fungicideRecs,
   ),
 
   'Tomato___Early_blight': DiseaseDetail(
@@ -151,7 +93,6 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Maintain healthy soil fertility with compost or balanced fertiliser',
       'Keep foliage dry by using drip irrigation',
     ],
-    recommendations: _fungicideRecs,
   ),
 
   'Tomato___Bacterial_spot': DiseaseDetail(
@@ -179,7 +120,6 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Remove crop debris promptly after harvest',
       'Apply copper sprays preventively during high-risk wet periods',
     ],
-    recommendations: _bacterialRecs,
   ),
 
   'Tomato___Tomato_Yellow_Leaf_Curl_Virus': DiseaseDetail(
@@ -207,7 +147,6 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Remove weeds around the garden — they harbour whiteflies',
       'Introduce natural whitefly predators such as Encarsia formosa',
     ],
-    recommendations: _viralRecs,
   ),
 
   'Tomato___Spider_mites Two-spotted_spider_mite': DiseaseDetail(
@@ -235,7 +174,6 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Monitor leaf undersides regularly, especially in hot dry weather',
       'Remove crop debris to eliminate overwintering sites',
     ],
-    recommendations: _miteRecs,
   ),
 
   'Tomato___Leaf_Mold': DiseaseDetail(
@@ -263,7 +201,6 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Remove all crop debris at end of season',
       'Disinfect greenhouse structures between seasons',
     ],
-    recommendations: _fungicideRecs,
   ),
 
   'Tomato___healthy': DiseaseDetail(
@@ -288,7 +225,6 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Inspect for pests such as aphids and whiteflies weekly',
       'Rotate crops each season to prevent soil-borne diseases',
     ],
-    recommendations: _healthyRecs,
   ),
 
   'Potato___Late_blight': DiseaseDetail(
@@ -316,7 +252,6 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Rotate crops — do not plant potatoes in the same location for 3–4 years',
       'Apply preventive fungicide spray when conditions favour blight',
     ],
-    recommendations: _fungicideRecs,
   ),
 
   'Corn_(maize)___Common_rust_': DiseaseDetail(
@@ -343,7 +278,6 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Monitor weather forecasts — apply preventive fungicide before rain events',
       'Rotate with non-host crops to reduce local spore populations',
     ],
-    recommendations: _fungicideRecs,
   ),
 
   'Apple___Apple_scab': DiseaseDetail(
@@ -370,7 +304,6 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Apply protective fungicide programme from bud burst to cover shedding',
       'Avoid planting in low-lying, frost-prone areas with poor air drainage',
     ],
-    recommendations: _fungicideRecs,
   ),
 
   'Orange___Haunglongbing_(Citrus_greening)': DiseaseDetail(
@@ -398,7 +331,677 @@ final Map<String, DiseaseDetail> diseaseKnowledgeBase = {
       'Create buffer zones around healthy orchards',
       'Never graft from trees with unknown disease status',
     ],
-    recommendations: _bacterialRecs,
+  ),
+
+  'Apple___Black_rot': DiseaseDetail(
+    displayName: 'Black Rot',
+    plant: 'Apple',
+    pathogenType: 'Fungal',
+    severity: 'Severe',
+    isHealthy: false,
+    description:
+        'Black rot is caused by the fungus Botryosphaeria obtusa (syn. Diplodia seriata). It produces purple leaf spots that turn brown with purple margins (frogeye leaf spot), circular fruit rot with concentric brown-black rings, and cankers on branches with dry, blistered bark.',
+    howItSpreads:
+        'The fungus survives winter in branch cankers and mummified fruit left on the tree. In wet weather, spores spread by wind and splashing rain, entering through natural openings or wounds. Trees weakened by cold injury or dead wood are especially vulnerable.',
+    treatmentSteps: [
+      'Prune out and destroy all cankered branches and mummified fruit',
+      'Apply a protectant fungicide (captan or thiophanate-methyl) starting at bloom',
+      'Repeat fungicide applications at regular intervals during wet weather',
+      'Remove infected leaves and fruit promptly to reduce spore sources',
+      'Prune out dead or fire-blight-damaged wood, which the fungus readily colonises',
+      'Disinfect pruning tools between cuts',
+    ],
+    preventionTips: [
+      'Remove mummified fruit and cankered wood every winter before spring growth',
+      'Prune to improve airflow and reduce prolonged leaf wetness',
+      'Avoid tree stress from cold injury, drought, or nutrient deficiency',
+      'Apply preventive fungicide sprays during the apple scab spray programme',
+      'Remove nearby dead wood from other trees that can harbour the fungus',
+    ],
+  ),
+
+  'Apple___Cedar_apple_rust': DiseaseDetail(
+    displayName: 'Cedar Apple Rust',
+    plant: 'Apple',
+    pathogenType: 'Fungal',
+    severity: 'Moderate',
+    isHealthy: false,
+    description:
+        'Cedar apple rust is caused by Gymnosporangium juniperi-virginianae, a fungus that requires two hosts (apple and juniper/cedar) to complete its life cycle. Bright yellow-orange spots appear on the upper leaf surface, enlarging with concentric red bands, followed by tube-like structures on the underside.',
+    howItSpreads:
+        'In spring, rain-soaked galls on juniper or eastern red cedar produce gelatinous orange spore horns that release wind-blown spores infecting nearby apple leaves. Later in the season, spores from apple leaves are carried back to junipers, completing the two-year cycle.',
+    treatmentSteps: [
+      'Apply a protectant fungicide (myclobutanil, copper, or sulfur) from tight cluster through 14 days after petal fall',
+      'Remove nearby juniper/cedar galls if practical, before they turn orange and gelatinous',
+      'Rake and destroy fallen infected leaves',
+      'Monitor susceptible varieties closely during wet spring weather',
+      'Disinfect pruning tools with 70% alcohol between cuts',
+    ],
+    preventionTips: [
+      'Plant rust-resistant apple varieties where available',
+      'Avoid planting apple trees within 2–5 miles of eastern red cedar stands where feasible',
+      'Remove galls from nearby ornamental junipers each early spring',
+      'Space trees for good air circulation',
+      'Monitor annually if junipers are present nearby, since rust needs both hosts',
+    ],
+  ),
+
+  'Apple___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Apple',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your apple tree appears healthy with no visible signs of disease or pest damage. Healthy apple leaves are uniformly green, firm, and free of spots, cankers, or rust pustules.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Continue a regular watering schedule, especially during fruit development',
+      'Fertilise annually based on soil test results',
+      'Prune each dormant season to maintain airflow and light penetration',
+      'Inspect leaves and fruit periodically for early signs of scab, rust, or rot',
+    ],
+    preventionTips: [
+      'Maintain a preventive fungicide programme through the growing season if scab or rust is common locally',
+      'Remove fallen leaves and mummified fruit each winter',
+      'Avoid planting near known disease reservoirs (e.g. junipers for rust)',
+      'Water at the base to keep foliage dry',
+      'Monitor for pests such as aphids and codling moth',
+    ],
+  ),
+
+  'Blueberry___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Blueberry',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your blueberry plant appears healthy with no visible signs of disease or pest damage. Healthy blueberry leaves are glossy green and free of spots, blight, or discolouration.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Maintain consistent soil moisture — blueberries have shallow roots',
+      'Fertilise with an acid-forming fertiliser suited to blueberries (target soil pH 4.5–5.5)',
+      'Mulch with pine bark or sawdust to retain moisture and suppress weeds',
+      'Inspect regularly for early signs of mummy berry or leaf spot',
+    ],
+    preventionTips: [
+      'Prune annually to maintain airflow through the canopy',
+      'Test and amend soil pH regularly to keep it acidic',
+      'Remove fallen leaves and mummified berries each season',
+      'Avoid overhead irrigation late in the day',
+      'Space bushes adequately at planting to reduce humidity buildup',
+    ],
+  ),
+
+  'Cherry_(including_sour)___Powdery_mildew': DiseaseDetail(
+    displayName: 'Powdery Mildew',
+    plant: 'Cherry',
+    pathogenType: 'Fungal',
+    severity: 'Moderate',
+    isHealthy: false,
+    description:
+        'Powdery mildew in cherry is caused by the fungus Podosphaera clandestina. It appears as light, circular, powdery white patches on young leaves and shoots, which may curl, blister, and eventually drop. Fruit can also develop white, powdery colonies near harvest.',
+    howItSpreads:
+        'The fungus overwinters as small black fruiting bodies (chasmothecia) on bark and fallen debris. In spring, rain or irrigation releases spores that infect young, expanding leaves. Warm days with high humidity favour rapid spread.',
+    treatmentSteps: [
+      'Apply fungicide starting at petal fall and continuing through pit hardening',
+      'Remove and destroy heavily infected shoots and leaves',
+      'Improve air circulation by pruning dense canopy growth',
+      'Avoid excessive nitrogen fertilisation, which promotes susceptible new growth',
+      'Rotate fungicide classes to reduce resistance risk',
+    ],
+    preventionTips: [
+      'Plant resistant or tolerant cherry varieties where available',
+      'Prune to open the canopy and reduce humidity around leaves and fruit',
+      'Avoid overhead irrigation late in the day',
+      'Remove and destroy fallen leaves at season end to reduce overwintering spores',
+      'Monitor young, expanding leaves closely in spring — they are most susceptible',
+    ],
+  ),
+
+  'Cherry_(including_sour)___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Cherry',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your cherry tree appears healthy with no visible signs of disease or pest damage. Healthy cherry leaves are deep green and free from powdery growth, spots, or curling.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Continue regular watering, especially during fruit development',
+      'Fertilise based on soil test results each spring',
+      'Prune annually during dormancy to maintain airflow',
+      'Monitor young leaves in spring for early signs of powdery mildew',
+    ],
+    preventionTips: [
+      'Maintain good air circulation through regular pruning',
+      'Avoid overhead irrigation late in the day',
+      'Remove fallen leaves and fruit debris at season end',
+      'Monitor for pests such as aphids and cherry fruit fly',
+      'Avoid excess nitrogen fertiliser, which encourages susceptible new growth',
+    ],
+  ),
+
+  'Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot': DiseaseDetail(
+    displayName: 'Gray Leaf Spot',
+    plant: 'Corn',
+    pathogenType: 'Fungal',
+    severity: 'Severe',
+    isHealthy: false,
+    description:
+        'Gray leaf spot is caused by the fungus Cercospora zeae-maydis. Lesions begin as small tan pinpoints with a yellow halo, developing into long, narrow, rectangular tan-to-gray lesions that run parallel to leaf veins. Under heavy pressure entire leaves can blight.',
+    howItSpreads:
+        'The fungus survives winter in undecomposed corn residue on the soil surface. Warm (70–90°F), humid conditions with at least 12 hours of leaf wetness trigger spore production, which spreads by wind to lower leaves first, then upward.',
+    treatmentSteps: [
+      'Scout the lower canopy from just before to two weeks after tasseling',
+      'Apply a foliar fungicide if disease is present on susceptible hybrids under high-risk conditions',
+      'Prioritise fungicide use on susceptible hybrids in fields with heavy residue',
+      'Avoid unnecessary treatment on resistant hybrids with low disease pressure',
+    ],
+    preventionTips: [
+      'Plant resistant or tolerant corn hybrids where available',
+      'Rotate away from corn for at least one season to reduce residue-borne inoculum',
+      'Use tillage to bury and speed the breakdown of infected residue',
+      'Avoid continuous no-till corn-on-corn in high-risk, humid regions',
+      'Monitor fields with a history of gray leaf spot most closely',
+    ],
+  ),
+
+  'Corn_(maize)___Northern_Leaf_Blight': DiseaseDetail(
+    displayName: 'Northern Leaf Blight',
+    plant: 'Corn',
+    pathogenType: 'Fungal',
+    severity: 'Severe',
+    isHealthy: false,
+    description:
+        'Northern leaf blight is caused by the fungus Exserohilum turcicum. It produces small, pale gray-green, cigar-shaped lesions that expand to 3–15cm long, turning tan with age. Severe infection before silking can cause significant yield loss.',
+    howItSpreads:
+        'The fungus overwinters as spores on infected corn residue. Warm, moist weather with 6–18 hours of leaf wetness and temperatures of 18–27°C triggers spore production, spread by wind and rain to lower leaves first.',
+    treatmentSteps: [
+      'Scout regularly from early vegetative stages through silking',
+      'Apply a foliar fungicide if lesions are found on susceptible hybrids before or at tasseling',
+      'Focus treatment decisions on hybrid susceptibility and disease pressure history',
+      'Avoid treating resistant hybrids with low disease pressure',
+    ],
+    preventionTips: [
+      'Plant hybrids with genetic resistance to northern leaf blight',
+      'Rotate crops away from corn to reduce residue-borne inoculum',
+      'Till to bury and accelerate breakdown of infected residue',
+      'Monitor fields with heavy corn residue most closely, especially in cooler, humid regions',
+    ],
+  ),
+
+  'Corn_(maize)___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Corn',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your corn plant appears healthy with no visible signs of disease or pest damage. Healthy corn leaves are uniformly green and free from lesions, rust pustules, or blighted tissue.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Continue regular watering, particularly during tasseling and grain fill',
+      'Fertilise according to soil test recommendations',
+      'Scout the lower canopy periodically for early leaf spot symptoms',
+      'Maintain proper plant spacing to support healthy growth',
+    ],
+    preventionTips: [
+      'Rotate crops to reduce residue-borne fungal inoculum',
+      'Choose hybrids with resistance to common regional diseases',
+      'Manage crop residue through tillage where appropriate',
+      'Scout fields regularly, especially in warm, humid weather',
+    ],
+  ),
+
+  'Grape___Black_rot': DiseaseDetail(
+    displayName: 'Black Rot',
+    plant: 'Grape',
+    pathogenType: 'Fungal',
+    severity: 'Severe',
+    isHealthy: false,
+    description:
+        'Grape black rot is caused by the fungus Guignardia bidwellii. Round, tan leaf lesions with dark brown-purple margins develop small black fruiting bodies. Infected berries develop light spots that turn the whole berry purple-black, shrivelling into hard "mummies".',
+    howItSpreads:
+        'The fungus overwinters in mummified berries and infected canes. Spores spread by rain splash to young, expanding leaves and berries, which are most vulnerable in the weeks after bloom. Warm, humid weather accelerates infection.',
+    treatmentSteps: [
+      'Remove all mummified berries and infected canes during dormant pruning',
+      'Apply protectant fungicide beginning before bloom through four weeks after bloom',
+      'Rake up and dispose of fallen leaves and mummies',
+      'Bury mummies with mulch if removal is not practical',
+      'Time sprays to protect berries during their 4–8 week window of highest susceptibility',
+    ],
+    preventionTips: [
+      'Choose a planting site with good air circulation and sun exposure',
+      'Remove wild or abandoned grapevines nearby that can harbour the fungus',
+      'Prune for an open canopy to speed leaf drying',
+      'Practice thorough sanitation each dormant season',
+      'Select resistant varieties where suited to your growing region',
+    ],
+  ),
+
+  'Grape___Esca_(Black_Measles)': DiseaseDetail(
+    displayName: 'Esca (Black Measles)',
+    plant: 'Grape',
+    pathogenType: 'Fungal',
+    severity: 'Severe',
+    isHealthy: false,
+    description:
+        'Esca, or black measles, is caused by a complex of wood-infecting fungi. Foliar symptoms show a "tiger-stripe" pattern of interveinal necrosis with yellow or red margins. Berries develop small, dark spots bordered by a purple ring, sometimes affecting the whole berry.',
+    howItSpreads:
+        'Fungal spores enter through pruning wounds, mainly between late autumn and early spring, and colonise the vascular system of the trunk and cordons. Symptoms often appear years after the original infection and vary with wet spring and hot summer conditions.',
+    treatmentSteps: [
+      'Prune out and destroy visibly diseased wood where practical',
+      'Avoid pruning during wet weather, when spores are most active',
+      'Apply wound protectants to large pruning cuts',
+      'Retrain affected vines from healthy trunk tissue if the vine is otherwise valuable',
+      'Remove and destroy vines with severe apoplexy (sudden shoot collapse)',
+    ],
+    preventionTips: [
+      'Prune during dry weather whenever possible, as this is the best time to limit new infections',
+      'Use double pruning or delayed pruning techniques to reduce wound exposure time',
+      'Protect large pruning wounds with a wound sealant',
+      'Avoid unnecessary large cuts on mature vines',
+      'Remove and replace chronically declining vines',
+    ],
+  ),
+
+  'Grape___Leaf_blight_(Isariopsis_Leaf_Spot)': DiseaseDetail(
+    displayName: 'Leaf Blight (Isariopsis Leaf Spot)',
+    plant: 'Grape',
+    pathogenType: 'Fungal',
+    severity: 'Moderate',
+    isHealthy: false,
+    description:
+        'Leaf blight, also known as Isariopsis leaf spot, is caused by the fungus Pseudocercospora vitis. It produces large, irregularly shaped spots that are initially dull red to brown, turning black and brittle as they age. It is typically a minor, late-season disease.',
+    howItSpreads:
+        'The fungus survives on infected leaf debris and spreads via rain splash and humid conditions, similar to other grape leaf spot diseases. It is most common late in the season on vines with inadequate fungicide coverage.',
+    treatmentSteps: [
+      'Apply a protectant fungicide programme consistent with your broader grape disease spray schedule',
+      'Remove and destroy heavily spotted leaves where practical',
+      'Improve canopy airflow through leaf removal and shoot thinning',
+      'Prioritise coverage later in the season when this disease is most common',
+    ],
+    preventionTips: [
+      'Maintain a consistent fungicide programme throughout the season',
+      'Practice canopy management (shoot thinning, leaf removal) to reduce humidity',
+      'Remove fallen leaves and debris at the end of the season',
+      'Ensure good air circulation and sun exposure at the planting site',
+    ],
+  ),
+
+  'Grape___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Grape',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your grapevine appears healthy with no visible signs of disease or pest damage. Healthy grape leaves are uniformly green and free from spots, mildew, or discolouration.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Continue regular watering appropriate to your growing region',
+      'Fertilise according to soil test results',
+      'Prune annually during dormancy for good airflow',
+      'Monitor leaves and berries periodically for early disease signs',
+    ],
+    preventionTips: [
+      'Maintain good air circulation through canopy management',
+      'Remove mummified berries and infected wood each dormant season',
+      'Avoid pruning during wet weather to reduce infection risk',
+      'Apply a preventive fungicide programme if black rot or mildew is common locally',
+    ],
+  ),
+
+  'Peach___Bacterial_spot': DiseaseDetail(
+    displayName: 'Bacterial Spot',
+    plant: 'Peach',
+    pathogenType: 'Bacterial',
+    severity: 'Moderate',
+    isHealthy: false,
+    description:
+        'Bacterial spot is caused by Xanthomonas arboricola pv. pruni. Leaf lesions begin as angular, grayish, water-soaked spots that become purple and necrotic, often dropping out to leave a "shot-hole" appearance. Fruit develop pitting, cracking, and gumming.',
+    howItSpreads:
+        'The bacteria overwinter in twig cankers and spread via wind-driven rain and splashing water to leaves and developing fruit. Warm, wet weather with frequent rain favours rapid disease spread.',
+    treatmentSteps: [
+      'Apply bactericide (e.g. oxytetracycline) from the late dormant period through shuck split',
+      'Prune out gummy, blackened branch tips during spring pruning',
+      'Avoid working among wet trees, which spreads bacteria',
+      'Improve airflow through summer pruning to speed leaf drying',
+    ],
+    preventionTips: [
+      'Plant less-susceptible varieties on exposed orchard edges and more susceptible varieties in sheltered rows',
+      'Establish windbreaks to reduce wind-driven rain spread',
+      'Avoid excessive nitrogen fertilisation, which increases susceptibility',
+      'Prune during dry weather in the dormant season',
+      'Use dust-suppressing groundcover near orchards to limit bacterial spread',
+    ],
+  ),
+
+  'Peach___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Peach',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your peach tree appears healthy with no visible signs of disease or pest damage. Healthy peach leaves are deep green and free from spots, cankers, or shot-hole damage.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Continue regular watering, especially during fruit development',
+      'Fertilise according to soil test results',
+      'Prune annually to maintain airflow and light penetration',
+      'Monitor for early signs of bacterial spot or brown rot',
+    ],
+    preventionTips: [
+      'Maintain good air circulation through regular pruning',
+      'Avoid excess nitrogen fertiliser, which increases disease susceptibility',
+      'Establish windbreaks in exposed orchard locations',
+      'Prune during dry weather to reduce infection risk',
+      'Monitor fruit and leaves periodically through the growing season',
+    ],
+  ),
+
+  'Pepper,_bell___Bacterial_spot': DiseaseDetail(
+    displayName: 'Bacterial Spot',
+    plant: 'Bell Pepper',
+    pathogenType: 'Bacterial',
+    severity: 'Severe',
+    isHealthy: false,
+    description:
+        'Bacterial spot in pepper is caused by Xanthomonas species (including X. euvesicatoria). Leaf lesions start as water-soaked spots that become necrotic and angular, with light gray centers and dark margins. Fruit develop raised, dark brown lesions that make them unmarketable.',
+    howItSpreads:
+        'The bacteria are seed-borne and spread via splashing water, contaminated tools, and worker handling. High temperatures, high humidity, and overhead irrigation strongly favour disease development, especially in greenhouses.',
+    treatmentSteps: [
+      'Apply copper-based bactericide, ideally combined with mancozeb, at first sign of disease',
+      'Remove and destroy heavily infected plants and debris',
+      'Avoid overhead irrigation — switch to drip irrigation where possible',
+      'Disinfect tools and avoid working among wet plants',
+      'Rotate copper sprays with other modes of action to manage resistance',
+    ],
+    preventionTips: [
+      'Use certified pathogen-free seed or treated/disinfected seed',
+      'Grow transplants in a clean, disinfected greenhouse environment',
+      'Rotate crops and control solanaceous weeds that can harbour the bacteria',
+      'Avoid working with plants when they are wet',
+      'Choose resistant varieties where available',
+    ],
+  ),
+
+  'Pepper,_bell___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Bell Pepper',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your bell pepper plant appears healthy with no visible signs of disease or pest damage. Healthy pepper leaves are deep green and free from spots, wilting, or discolouration.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Continue regular watering — peppers prefer consistent, moderate moisture',
+      'Fertilise with a balanced fertiliser through the growing season',
+      'Stake or cage plants for support as fruit develops',
+      'Monitor leaves weekly for early signs of bacterial spot',
+    ],
+    preventionTips: [
+      'Water at the base to keep foliage dry',
+      'Use certified disease-free seed or transplants',
+      'Rotate crops each season and control solanaceous weeds',
+      'Avoid working in the garden when plants are wet',
+      'Inspect for pests such as aphids and thrips weekly',
+    ],
+  ),
+
+  'Potato___Early_blight': DiseaseDetail(
+    displayName: 'Early Blight',
+    plant: 'Potato',
+    pathogenType: 'Fungal',
+    severity: 'Moderate',
+    isHealthy: false,
+    description:
+        'Early blight in potato is caused by the fungus Alternaria solani. Affected leaves develop circular to angular dark brown lesions with concentric rings forming a target-board pattern, usually on the oldest leaves first. Infected tubers show a brown, corky dry rot.',
+    howItSpreads:
+        'The fungus overwinters on potato debris, in soil, and on tubers. Spores spread by wind and splashing water when warm, wet conditions from dew, rain, or irrigation provide sufficient leaf moisture for infection, particularly on stressed or senescing plants.',
+    treatmentSteps: [
+      'Apply a protectant fungicide (mancozeb or chlorothalonil) once symptoms appear',
+      'Maintain good soil fertility — stressed plants are more susceptible',
+      'Remove severely infected foliage where practical',
+      'Avoid overhead irrigation late in the day',
+      'Harvest promptly once vines have died down to limit tuber infection',
+    ],
+    preventionTips: [
+      'Rotate to a non-solanaceous crop for at least three years',
+      'Control volunteer potatoes and solanaceous weeds that harbour the fungus',
+      'Plant certified disease-free seed potatoes',
+      'Maintain balanced soil fertility to reduce plant stress',
+      'Avoid prolonged leaf wetness through proper irrigation timing',
+    ],
+  ),
+
+  'Potato___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Potato',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your potato plant appears healthy with no visible signs of disease or pest damage. Healthy potato leaves are deep green and free from lesions, wilting, or discolouration.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Continue regular, even watering — inconsistent moisture affects tuber quality',
+      'Fertilise according to soil test recommendations',
+      'Hill soil around stems as plants grow to protect developing tubers',
+      'Monitor leaves weekly for early blight or late blight symptoms',
+    ],
+    preventionTips: [
+      'Plant certified disease-free seed potatoes',
+      'Rotate crops — avoid planting potatoes in the same spot for 3–4 years',
+      'Avoid overhead irrigation late in the day',
+      'Remove volunteer potato plants and solanaceous weeds nearby',
+      'Harvest and cure tubers properly to reduce storage rot',
+    ],
+  ),
+
+  'Raspberry___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Raspberry',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your raspberry plant appears healthy with no visible signs of disease or pest damage. Healthy raspberry leaves are green and free from spots, rust, or cane discolouration.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Continue regular watering — raspberries need consistent moisture, especially during fruiting',
+      'Fertilise annually based on soil test results',
+      'Prune out old canes after fruiting to maintain airflow',
+      'Monitor canes and leaves periodically for early signs of cane blight or rust',
+    ],
+    preventionTips: [
+      'Maintain good air circulation through proper cane spacing and pruning',
+      'Water at the base to keep foliage dry',
+      'Remove and destroy old fruiting canes after harvest',
+      'Avoid planting in poorly drained soil',
+      'Inspect new canes for signs of disease before planting',
+    ],
+  ),
+
+  'Soybean___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Soybean',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your soybean plant appears healthy with no visible signs of disease or pest damage. Healthy soybean leaves are uniformly green and free from spots, rust pustules, or wilting.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Continue regular watering appropriate to the growth stage',
+      'Fertilise and manage soil fertility based on soil test results',
+      'Scout fields periodically for early leaf spot or rust symptoms',
+      'Maintain proper plant spacing for airflow',
+    ],
+    preventionTips: [
+      'Rotate crops to reduce residue-borne fungal inoculum',
+      'Choose varieties with resistance to common regional diseases',
+      'Scout fields regularly, especially during warm, humid weather',
+      'Manage field drainage to avoid prolonged leaf wetness',
+    ],
+  ),
+
+  'Squash___Powdery_mildew': DiseaseDetail(
+    displayName: 'Powdery Mildew',
+    plant: 'Squash',
+    pathogenType: 'Fungal',
+    severity: 'Moderate',
+    isHealthy: false,
+    description:
+        'Powdery mildew in squash is caused mainly by the fungus Podosphaera xanthii. White, powdery fungal growth develops on leaves, stems, and petioles, usually starting on older or shaded leaves. Severely affected leaves senesce early, reducing fruit yield and quality.',
+    howItSpreads:
+        'The fungus produces abundant airborne spores that spread readily by wind. Infection is favoured by humid conditions with temperatures around 20–27°C; drier conditions promote colony growth and further spore production once established.',
+    treatmentSteps: [
+      'Apply a fungicide labelled for powdery mildew at first sign of white patches',
+      'Remove and destroy heavily infected leaves',
+      'Improve air circulation by spacing plants and thinning dense foliage',
+      'Alternate fungicide modes of action to reduce resistance risk',
+    ],
+    preventionTips: [
+      'Choose resistant squash varieties where available',
+      'Space plants adequately to promote airflow',
+      'Avoid excessive nitrogen fertilisation, which encourages susceptible new growth',
+      'Water at the base rather than overhead',
+      'Monitor older, shaded leaves closely — they are usually the first affected',
+    ],
+  ),
+
+  'Strawberry___Leaf_scorch': DiseaseDetail(
+    displayName: 'Leaf Scorch',
+    plant: 'Strawberry',
+    pathogenType: 'Fungal',
+    severity: 'Moderate',
+    isHealthy: false,
+    description:
+        'Leaf scorch is caused by the fungus Diplocarpon earlianum. It produces numerous small, irregular purple-to-brown lesions with indistinct borders on the upper leaf surface. In heavy infections, leaves take on a burnt or scorched appearance, dry up, and curl at the margins.',
+    howItSpreads:
+        'The fungus overwinters in infected leaf debris and produces spores in wet spring conditions, spread by splashing water and wind. Long periods of leaf wetness (12 hours or more) at moderate temperatures (15–25°C) favour disease development.',
+    treatmentSteps: [
+      'Apply a labelled fungicide (e.g. thiophanate-methyl) beginning at bloom if disease is present',
+      'Remove and destroy heavily infected leaves',
+      'Improve airflow through proper plant spacing',
+      'Switch to drip irrigation where possible to reduce leaf wetness',
+      'Repeat fungicide applications at 2-week intervals if wet conditions persist',
+    ],
+    preventionTips: [
+      'Remove old and infected foliage at the end of the season',
+      'Use drip or furrow irrigation instead of overhead watering',
+      'Irrigate in the morning so foliage dries quickly',
+      'Choose resistant or tolerant strawberry varieties',
+      'Renew plantings frequently, as disease is usually less severe in the first two years',
+    ],
+  ),
+
+  'Strawberry___healthy': DiseaseDetail(
+    displayName: 'Healthy',
+    plant: 'Strawberry',
+    pathogenType: 'None',
+    severity: 'None',
+    isHealthy: true,
+    description:
+        'Your strawberry plant appears healthy with no visible signs of disease or pest damage. Healthy strawberry leaves are bright green and free from spots, scorching, or powdery growth.',
+    howItSpreads: 'No disease detected.',
+    treatmentSteps: [
+      'Continue regular watering, preferably with drip irrigation',
+      'Fertilise according to soil test recommendations',
+      'Remove old or damaged leaves periodically',
+      'Monitor leaves weekly for early signs of leaf spot or leaf scorch',
+    ],
+    preventionTips: [
+      'Water at the base to keep foliage dry',
+      'Maintain good air circulation through proper plant spacing',
+      'Remove plant debris at the end of the season',
+      'Renew plantings every few years to reduce disease build-up',
+      'Choose resistant varieties where available',
+    ],
+  ),
+
+  'Tomato___Septoria_leaf_spot': DiseaseDetail(
+    displayName: 'Septoria Leaf Spot',
+    plant: 'Tomato',
+    pathogenType: 'Fungal',
+    severity: 'Moderate',
+    isHealthy: false,
+    description:
+        'Septoria leaf spot is caused by the fungus Septoria lycopersici. It produces small, circular lesions with dark brown margins and tan-to-gray centers, often with tiny black fruiting bodies visible in the centre. Lesions typically start on the lower, older leaves.',
+    howItSpreads:
+        'The fungus survives on infected plant debris left in or on the soil, and on some solanaceous weeds. Spores spread by wind and splashing rain during moderate, wet weather, first infecting lower leaves before progressing up the plant.',
+    treatmentSteps: [
+      'Remove and destroy infected lower leaves, but avoid removing too many at once',
+      'Apply a fungicide containing chlorothalonil, copper, or mancozeb before disease becomes established',
+      'Water at the base and avoid overhead irrigation',
+      'Mulch to reduce soil splash onto lower leaves',
+      'Prune the lowest leaf branches once plants are established and fruiting',
+    ],
+    preventionTips: [
+      'Rotate crops with a non-host for at least one season',
+      'Remove all crop debris and control solanaceous weeds after harvest',
+      'Use raised beds and rotate which bed hosts tomatoes each year',
+      'Avoid overhead irrigation and night watering',
+      'Space plants for good air circulation',
+    ],
+  ),
+
+  'Tomato___Target_Spot': DiseaseDetail(
+    displayName: 'Target Spot',
+    plant: 'Tomato',
+    pathogenType: 'Fungal',
+    severity: 'Severe',
+    isHealthy: false,
+    description:
+        'Target spot is caused by the fungus Corynespora cassiicola. Leaf lesions appear as small necrotic spots with light brown centers and dark margins, often starting deep within the canopy. Fruit develop small brown, sunken flecks that expand into deeply pitted lesions.',
+    howItSpreads:
+        'The fungus spreads through wind-blown and splashing spores, favoured by moderate temperatures (21–27°C) and prolonged leaf wetness. Damage from wind-blown sand or debris can predispose fruit to infection.',
+    treatmentSteps: [
+      'Apply fungicides effective against target spot, such as chlorothalonil or azoxystrobin, at first sign of disease',
+      'Remove and destroy heavily infected leaves and fruit',
+      'Improve airflow through pruning and proper plant spacing',
+      'Rotate fungicide modes of action to manage resistance',
+      'Monitor deep within the canopy, where symptoms often begin',
+    ],
+    preventionTips: [
+      'Rotate crops away from tomato and other susceptible hosts',
+      'Remove and destroy crop debris after harvest',
+      'Avoid overhead irrigation and prolonged leaf wetness',
+      'Space plants adequately for good air circulation',
+      'Scout the lower and inner canopy regularly, especially in warm, humid weather',
+    ],
+  ),
+
+  'Tomato___Tomato_mosaic_virus': DiseaseDetail(
+    displayName: 'Tomato Mosaic Virus',
+    plant: 'Tomato',
+    pathogenType: 'Viral',
+    severity: 'Severe',
+    isHealthy: false,
+    description:
+        'Tomato mosaic virus (ToMV) causes mottled light and dark green patterns on leaves, leaf curling or malformation, stunted growth, and uneven fruit ripening. There is no cure once a plant is infected — the virus can persist in plant debris and soil for up to two years.',
+    howItSpreads:
+        'ToMV spreads mechanically through contaminated seed, hands, tools, and clothing during routine tasks like tying, pruning, and harvesting. It can also survive in plant debris and on stakes or trellises for extended periods, and enters plants through minor wounds.',
+    treatmentSteps: [
+      'Remove and destroy infected plants promptly to reduce spread',
+      'Wash hands and disinfect tools between handling different plants',
+      'Avoid handling plants after using tobacco products, a known virus source',
+      'Do not save seed from infected plants',
+      'Consult local extension services for lab confirmation if unsure of diagnosis',
+    ],
+    preventionTips: [
+      'Use certified virus-free or hot-water/bleach-treated seed',
+      'Choose resistant varieties, marked with ToMV or TMV resistance codes',
+      'Disinfect stakes, trellises, and tools between growing seasons',
+      'Wash hands thoroughly before handling plants, especially after smoking',
+      'Remove and destroy infected plant debris and weeds promptly',
+    ],
   ),
 };
 
@@ -410,7 +1013,13 @@ DiseaseDetail getDetail(String label, {
   required String pathogenType,
   required String severity,
   required bool isHealthy,
-  required List<Map<String, dynamic>> recommendations,
+  // Kept as an optional param for backward compatibility with existing
+  // call sites (e.g. wherever getDetail() is invoked after inference).
+  // It is no longer used to populate DiseaseDetail — actual
+  // recommendations are now fetched live by HybridRecommendationEngine
+  // from the recommendation_pool table. Safe to remove this parameter
+  // entirely from callers once they're updated.
+  List<Map<String, dynamic>> recommendations = const [],
 }) {
   return diseaseKnowledgeBase[label] ?? DiseaseDetail(
     displayName: displayName,
@@ -424,9 +1033,13 @@ DiseaseDetail getDetail(String label, {
     howItSpreads: isHealthy
         ? 'No disease detected.'
         : 'Spreads through airborne spores, water splash, or insect vectors. Monitor nearby plants carefully.',
-    treatmentSteps: recommendations
-        .map((r) => r['treatment'] as String)
-        .toList(),
+    treatmentSteps: recommendations.isNotEmpty
+        ? recommendations.map((r) => r['treatment'] as String).toList()
+        : [
+            'Consult a local agricultural extension officer for a tailored treatment plan',
+            'Isolate the affected plant to prevent potential spread',
+            'Monitor closely over the next few days for symptom changes',
+          ],
     preventionTips: [
       'Inspect plants regularly for early symptoms',
       'Maintain good air circulation by proper spacing',
@@ -434,7 +1047,6 @@ DiseaseDetail getDetail(String label, {
       'Remove and destroy infected plant material promptly',
       'Rotate crops each season',
     ],
-    recommendations: recommendations,
   );
 }
 
@@ -464,9 +1076,24 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _saved = false;
   int _activeTab = 0; // 0=Overview 1=Treatment 2=Prevention
 
+  // Live hybrid recommendations (50% KB / 30% CB / 20% PB), fetched once
+  // when the screen loads. Replaces the old hardcoded per-pathogen lists.
+  late final Future<List<Map<String, dynamic>>> _recommendationsFuture;
+
   DiseaseDetail get d => widget.detail;
   bool get isHealthy => d.isHealthy;
   Color get statusColor => isHealthy ? AppColors.teal : AppColors.red;
+
+  @override
+  void initState() {
+    super.initState();
+    _recommendationsFuture = HybridRecommendationEngine.generateRecommendations(
+      plant: d.plant,
+      pathogenType: d.pathogenType,
+      severity: d.severity,
+      disease: widget.label,
+    );
+  }
 
   // ── Pathogen colour ────────────────────────────────────────
 
@@ -968,82 +1595,113 @@ class _ResultScreenState extends State<ResultScreen> {
 
         if (!isHealthy) const SizedBox(height: 12),
 
-        // Recommendations
+        // Recommendations — generated live by HybridRecommendationEngine
+        // from the recommendation_pool table (KB 50% / CB 30% / PB 20%).
         _SectionCard(
           icon: Icons.recommend_outlined,
           iconColor: AppColors.primary,
           title:
               'Personalised recommendations\n· Multi-model fusion: 50% knowledge · 30% content · 20% popularity',
           titleSize: 13,
-          child: Column(
-            children: d.recommendations.asMap().entries.map((e) {
-              final rec = e.value;
-              final color = Color(rec['color'] as int);
-              return Padding(
-                padding: EdgeInsets.only(
-                    top: e.key == 0 ? 0 : 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: color.withOpacity(0.10),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Icon(
-                          rec['icon'] as IconData,
-                          color: color,
-                          size: 18),
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _recommendationsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                  ),
+                );
+              }
+
+              if (snapshot.hasError || !snapshot.hasData) {
+                return const Text(
+                  'Could not load personalised recommendations. Please try again.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textMid,
+                  ),
+                );
+              }
+
+              final recs = snapshot.data!;
+
+              return Column(
+                children: recs.asMap().entries.map((e) {
+                  final rec = e.value;
+                  final color = Color(rec['color'] as int);
+                  return Padding(
+                    padding: EdgeInsets.only(
+                        top: e.key == 0 ? 0 : 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: color.withOpacity(0.10),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Icon(
+                              rec['icon'] as IconData,
+                              color: color,
+                              size: 18),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
                             children: [
-                              Text(rec['type'] as String,
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textMid)),
-                              const Spacer(),
-                              Container(
-                                padding:
-                                    const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2),
-                                decoration: BoxDecoration(
-                                  color:
-                                      color.withOpacity(0.10),
-                                  borderRadius:
-                                      BorderRadius.circular(6),
-                                ),
-                                child: Text(rec['weight'] as String,
-                                    style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight:
-                                            FontWeight.w700,
-                                        color: color)),
+                              Row(
+                                children: [
+                                  Text(rec['type'] as String,
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textMid)),
+                                  const Spacer(),
+                                  Container(
+                                    padding:
+                                        const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          color.withOpacity(0.10),
+                                      borderRadius:
+                                          BorderRadius.circular(6),
+                                    ),
+                                    child: Text(rec['weight'] as String,
+                                        style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight:
+                                                FontWeight.w700,
+                                            color: color)),
+                                  ),
+                                ],
                               ),
+                              const SizedBox(height: 3),
+                              Text(rec['treatment'] as String,
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textDark,
+                                      height: 1.4)),
                             ],
                           ),
-                          const SizedBox(height: 3),
-                          Text(rec['treatment'] as String,
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textDark,
-                                  height: 1.4)),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                }).toList(),
               );
-            }).toList(),
+            },
           ),
         ),
       ],

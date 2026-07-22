@@ -244,7 +244,7 @@ class _LoginScreenState extends State<LoginScreen>
         const SizedBox(height: 6),
         Text(
           _isLogin
-              ? 'Sign in to continue to PlantCare AI'
+              ? 'Sign in to continue to PlantCare'
               : 'Join PlantCare AI to track plant health',
           style: const TextStyle(fontSize: 14, color: AppColors.textLight),
         ),

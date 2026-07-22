@@ -25,6 +25,9 @@ dependencies:
   path: ^1.9.0
   shared_preferences: ^2.2.2
 
+  # CSV Parsing (Treatment Knowledge Base seeding)
+  csv: ^6.0.0
+
   # Services (Notifications & Timezone)
   flutter_local_notifications: ^17.2.2
   timezone: ^0.9.4
@@ -48,3 +51,6 @@ flutter:
   assets:
     - assets/fixed_plant_model.tflite
     - assets/labels.txt
+    - assets/data/treatments.csv
+    - assets/data/recommendation_pool.csv
+    - assets/data/disease_knowledge_base.csv

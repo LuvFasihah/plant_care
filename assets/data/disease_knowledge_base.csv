@@ -1,0 +1,28 @@
+id,disease_label,plant,sources,notes
+1,Apple___Black_rot,Apple,"UMN Extension - Black rot of apple (extension.umn.edu/plant-diseases/black-rot-apple); WVU Extension - Black Rot Disease in Apples (extension.wvu.edu)",
+2,Apple___Cedar_apple_rust,Apple,"NC State Extension - Cedar Apple Rust (content.ces.ncsu.edu/cedar-apple-rusts); Morton Arboretum - Cedar-Apple Rust (mortonarb.org); MSU Extension - Cedar-Apple Rust (montana.edu/extension)",
+3,Apple___healthy,Apple,"General cultivation practice",Consistent with apple disease sources above; no pathogen-specific citation needed
+4,Blueberry___healthy,Blueberry,"General cultivation practice",Acid-soil requirement is standard agronomic knowledge for Vaccinium spp.
+5,Cherry_(including_sour)___Powdery_mildew,Cherry,"UC IPM - Powdery Mildew / Cherry (ipm.ucanr.edu/agriculture/cherry/powdery-mildew); WSU Tree Fruit - Cherry Powdery Mildew (treefruit.wsu.edu); MSU IPM Note - Powdery mildew of cherry (ipm.msu.edu)",
+6,Cherry_(including_sour)___healthy,Cherry,"General cultivation practice",Consistent with cherry disease sources above
+7,Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot,Corn,"NC State Extension - Gray Leaf Spot in Corn (content.ces.ncsu.edu/gray-leaf-spot-in-corn); UMN Extension - Gray leaf spot on corn (extension.umn.edu); Crop Protection Network - Gray Leaf Spot of Corn (cropprotectionnetwork.org)",
+8,Corn_(maize)___Northern_Leaf_Blight,Corn,"University of Delaware Extension - Northern Corn Leaf Blight (udel.edu); UT Crops Pest Guides - Northern Corn Leaf Blight (guide.utcrops.com); Crop Protection Network - An Overview of Northern Corn Leaf Blight",
+9,Corn_(maize)___healthy,Corn,"General cultivation practice",Consistent with corn disease sources above
+10,Grape___Black_rot,Grape,"Ohioline OSU Extension - Grape Black Rot (ohioline.osu.edu); UMass Amherst CAFE - Grape IPM Black Rot (ag.umass.edu); eVineyard - Black Rot of Grape",
+11,Grape___Esca_(Black_Measles),Grape,"UC IPM - Esca Black Measles / Grape (ipm.ucanr.edu/agriculture/grape/esca-black-measles); SCRI Trunk Disease Project - Esca (treeandvinetrunkdiseases.org); eXtension - Grapevine Measles",
+12,Grape___Leaf_blight_(Isariopsis_Leaf_Spot),Grape,"FAMU Center for Viticulture and Small Fruit Research - post-harvest vineyard management fact sheet; APS - Diseases of Grape Vitis vinifera L. (apsnet.org)",
+13,Grape___healthy,Grape,"General cultivation practice",Consistent with grape disease sources above
+14,Peach___Bacterial_spot,Peach,"MSU IPM - Bacterial spot of peach and plum (canr.msu.edu); Alabama Cooperative Extension - Bacterial Spot Treatment in Peaches (aces.edu)",
+15,Peach___healthy,Peach,"General cultivation practice",Consistent with peach disease sources above
+16,"Pepper,_bell___Bacterial_spot",Bell Pepper,"WVU Extension - Bacterial Leaf Spot of Pepper (extension.wvu.edu); UMass CAFE - Pepper Bacterial Leaf Spot (umass.edu); NC State Extension - Bacterial Spot of Pepper and Tomato (content.ces.ncsu.edu)",
+17,"Pepper,_bell___healthy",Bell Pepper,"General cultivation practice",Consistent with pepper disease sources above
+18,Potato___Early_blight,Potato,"UC IPM - Early Blight / Potato (ipm.ucanr.edu/agriculture/potato/early-blight); NDSU Agriculture - Early Blight of Potato (ndsu.edu)",
+19,Potato___healthy,Potato,"General cultivation practice",Consistent with potato disease sources above
+20,Raspberry___healthy,Raspberry,"General cultivation practice",Standard cane-pruning and moisture guidance for Rubus spp.
+21,Soybean___healthy,Soybean,"General cultivation practice",Standard agronomic guidance
+22,Squash___Powdery_mildew,Squash,"UMN Extension - Powdery mildew of cucurbits (extension.umn.edu); NC State Extension - Cucurbit Powdery Mildew (content.ces.ncsu.edu); Cornell Vegetables - Cucurbit Powdery Mildew",
+23,Strawberry___Leaf_scorch,Strawberry,"NC State Extension - Leaf Scorch of Strawberry (content.ces.ncsu.edu); UC IPM - Leaf Scorch of Strawberries (ipm.ucanr.edu); UMass Extension Small Fruit IPM Fact Sheet SB-003",
+24,Strawberry___healthy,Strawberry,"General cultivation practice",Consistent with strawberry disease sources above
+25,Tomato___Septoria_leaf_spot,Tomato,"NC State Extension - Septoria Leaf Spot of Tomato (content.ces.ncsu.edu); University of Maryland Extension - Septoria Leaf Spot of Tomatoes (extension.umd.edu)",
+26,Tomato___Target_Spot,Tomato,"UF/IFAS EDIS - Target Spot of Tomato in Florida (edis.ifas.ufl.edu); UF/IFAS - Disease Management Target Spot of Tomato (ipm.ifas.ufl.edu)",
+27,Tomato___Tomato_mosaic_virus,Tomato,"UMN Extension - Tomato viruses (extension.umn.edu); UF/IFAS Extension St. Lucie County - Tomato Mosaic Virus ToMV and its Management; NC State Extension - Tobamoviruses that affect tomato TMV ToMV ToBRFV",

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/database_service.dart';
 import 'services/notification_service.dart';
+import 'services/disease_knowledge_service.dart';
 import 'logic/journal_cubit.dart';
 import 'logic/scan_cubit.dart';
 import 'theme/app_theme.dart';
@@ -40,10 +41,8 @@ void main() async {
   final dbService = DatabaseService();
   final notificationService = NotificationService();
   await notificationService.init();
-  // FIX: re-establish any reminders the user had toggled on, since
-  // AlarmManager clears pending alarms on device reboot and this app
-  // has no native boot receiver. Self-heals on next app launch.
   await notificationService.rescheduleFromPreferences();
+  await DiseaseKnowledgeService.instance.load();
 
   runApp(
     MultiBlocProvider(
@@ -76,9 +75,6 @@ class PlantCareApp extends StatelessWidget {
   }
 }
 
-/// Decides whether to show LoginScreen or HomeScreen based on auth state.
-/// Wraps the SplashScreen for the initial load — once auth is resolved,
-/// it routes automatically without showing the splash again.
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
 
